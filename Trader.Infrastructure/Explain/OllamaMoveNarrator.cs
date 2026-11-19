@@ -89,6 +89,7 @@ public sealed class OllamaMoveNarrator(HttpClient httpClient, IOptions<SummaryOp
                     model = _options.OllamaModel,
                     prompt,
                     stream = false,
+                    think = false,
                     format = "json",
                     keep_alive = "2m",
                     options = new { temperature = 0, seed = 7, num_ctx = 4096, num_predict = 450 }

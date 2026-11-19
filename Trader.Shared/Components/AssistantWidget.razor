@@ -1,0 +1,251 @@
+@implements IDisposable
+@inject TraderApiClient Api
+@inject AssistantChat Chat
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (!Chat.IsOpen)
+{
+    <button type="button" class="assistant-fab" aria-label="Abrir o assistente" @onclick="Chat.Toggle">
+        <MudIcon Icon="@Icons.Material.Filled.Psychology" />
+        @if (Chat.Busy)
+        {
+            <span class="assistant-fab-dot"></span>
+        }
+    </button>
+}
+else
+{
+    <MudPaper Elevation="8" Class="assistant-panel" role="dialog" aria-label="Assistente">
+        <div class="assistant-header">
+            <MudIcon Icon="@Icons.Material.Filled.Psychology" Color="Color.Primary" />
+            <MudText Typo="Typo.subtitle1" Class="flex-grow-1">Assistente</MudText>
+            @if (_status is not null)
+            {
+                <MudTooltip Text="@_status.Detail">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(_status.ModelEnabled ? Color.Success : Color.Default)">
+                        @_status.Provider@(_status.WebSearch ? " · web" : string.Empty)
+                    </MudChip>
+                </MudTooltip>
+            }
+            @if (Chat.Messages.Count > 0)
+            {
+                <MudTooltip Text="Nova conversa"><MudIconButton Icon="@Icons.Material.Filled.DeleteSweep" Size="Size.Small" aria-label="Nova conversa" Disabled="Chat.Busy" OnClick="Chat.Clear" /></MudTooltip>
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Fechar o assistente" OnClick="Chat.Close" />
+        </div>
+
+        <div class="assistant-body">
+            @if (_system is { CanTrade: false } blocked)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true" Class="mb-2">
+                    O teu sistema está a bloquear novas trades: @string.Join(" ", blocked.Blockers)
+                </MudAlert>
+            }
+
+            @if (_status is { ModelEnabled: false })
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-2">@_status.Detail</MudAlert>
+            }
+
+            <div class="chat-log">
+                @if (Chat.Messages.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="symbol-name">
+                        Diz-me o ativo e o que vais fazer, por exemplo «vou comprar NVDA», e junto o que interessa. Se quiseres avançar, crio a trade na Carteira (só grava depois de confirmares).
+                    </MudText>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (string example in Examples)
+                        {
+                            string text = example;
+                            <MudChip T="string" Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => AskAsync(text))">@text</MudChip>
+                        }
+                    </div>
+                }
+
+                @foreach (AssistantChatEntry entry in Chat.Messages)
+                {
+                    <div class="chat-row @(entry.IsUser ? "user" : "bot")">
+                        <MudPaper Elevation="0" Outlined="true" Class="chat-bubble pa-3">
+                            <MudText Typo="Typo.body2" Style="white-space:pre-wrap">@entry.Text</MudText>
+
+                            @if (entry.Reply is { } reply)
+                            {
+                                @if (reply.Notice is not null)
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block mt-1">@reply.Notice</MudText>
+                                }
+
+                                @if (reply.Sources.Count > 0)
+                                {
+                                    <div class="d-flex flex-wrap gap-1 mt-2">
+                                        @foreach (AssistantSource source in reply.Sources.Take(8))
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Href="@source.Url" Target="_blank" Icon="@Icons.Material.Filled.OpenInNew">@Shorten(source.Title)</MudChip>
+                                        }
+                                    </div>
+                                }
+
+                                <div class="d-flex flex-wrap align-center gap-2 mt-2">
+                                    @if (reply.Dossier is not null)
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Assignment" OnClick="@(() => entry.ShowDossier = !entry.ShowDossier)">
+                                            @(entry.ShowDossier ? "Esconder dossiê" : "Ver dossiê completo")
+                                        </MudButton>
+                                    }
+
+                                    @if (reply.ProposeTrade && reply.Dossier is not null)
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle" OnClick="@(() => CreateTradeAsync(reply.Dossier))">
+                                            Criar trade na Carteira
+                                        </MudButton>
+                                    }
+
+                                    <MudText Typo="Typo.caption" Class="symbol-name">@reply.Provider · @reply.AsOf.ToLocalTime().ToString("HH:mm")</MudText>
+                                </div>
+
+                                @if (entry.ShowDossier && reply.Dossier is not null)
+                                {
+                                    <div class="mt-3"><DossierView Dossier="reply.Dossier" /></div>
+                                }
+                            }
+                        </MudPaper>
+                    </div>
+                }
+
+                @if (Chat.Busy)
+                {
+                    <div class="chat-row bot"><MudPaper Elevation="0" Outlined="true" Class="chat-bubble pa-3"><MudProgressLinear Indeterminate="true" Style="width:120px" /><MudText Typo="Typo.caption" Class="symbol-name">A recolher dados…</MudText></MudPaper></div>
+                }
+            </div>
+        </div>
+
+        <div class="assistant-input d-flex align-end gap-2">
+            <MudTextField T="string" @bind-Value="_input" Placeholder="Ex.: vou comprar AAPL, o que devo ver antes?" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2" Sizing="InputSizing.Auto" MaxLength="2000"
+                          Immediate="true" OnKeyDown="OnKeyDown" Disabled="Chat.Busy" Class="flex-grow-1" />
+            <MudIconButton Icon="@Icons.Material.Filled.Send" Color="Color.Primary" Variant="Variant.Filled" aria-label="Enviar" Disabled="@(Chat.Busy || string.IsNullOrWhiteSpace(_input))" OnClick="@(() => AskAsync(_input))" />
+        </div>
+        <MudText Typo="Typo.caption" Class="symbol-name px-3 pb-2">Não é aconselhamento financeiro. A decisão e o risco são teus, e o plano manda.</MudText>
+    </MudPaper>
+}
+
+@code {
+    private static readonly string[] Examples =
+    [
+        "Vou comprar NVDA, o que devo ver antes?",
+        "Vou vender EURUSD",
+        "O que mexe hoje no ouro?",
+        "Como estou esta semana face ao meu plano?",
+        "Há resultados ou eventos esta semana que afetem o S&P 500?"
+    ];
+
+    private readonly CancellationTokenSource _cts = new();
+    private AssistantStatus? _status;
+    private SystemStatus? _system;
+    private string? _input;
+    private bool _loaded;
+    private int _renderedCount;
+
+    protected override void OnInitialized() => Chat.Changed += OnChatChanged;
+
+    private async Task LoadStatusAsync()
+    {
+        if (!Chat.IsOpen || _loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+
+        try
+        {
+            _status = await Api.GetAssistantStatusAsync(_cts.Token);
+            _system = await Api.GetSystemStatusAsync(_cts.Token);
+        }
+        catch (HttpRequestException)
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        int count = Chat.Messages.Count + (Chat.Busy ? 1 : 0);
+
+        if (!Chat.IsOpen || count == _renderedCount)
+        {
+            return;
+        }
+
+        _renderedCount = count;
+
+        try
+        {
+            await using IJSObjectReference module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Trader.Shared/js/nav.js");
+            await module.InvokeVoidAsync("scrollToBottom", ".assistant-body");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args is { Key: "Enter", ShiftKey: false } && !Chat.Busy && !string.IsNullOrWhiteSpace(_input))
+        {
+            await AskAsync(_input);
+        }
+    }
+
+    private async Task AskAsync(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || Chat.Busy)
+        {
+            return;
+        }
+
+        _input = null;
+        await Chat.AskAsync(text);
+    }
+
+    private async Task CreateTradeAsync(TradeDossier dossier)
+    {
+        IReadOnlyList<WatchlistItem> watchlist = await Api.GetWatchlistAsync(_cts.Token);
+        TradeDraft draft = dossier.Draft;
+        TradePrefill prefill = new(draft.Symbol, draft.Direction, Tidy(draft.Entry), Tidy(draft.StopLoss), Tidy(draft.TakeProfit), draft.Quantity, draft.FxRate, null);
+
+        DialogParameters<TradeDialog> parameters = new()
+        {
+            { x => x.Prefill, prefill },
+            { x => x.Symbols, watchlist.Select(w => w.Symbol).ToList() },
+            { x => x.Dossier, dossier }
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<TradeDialog>("Registar trade", parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+
+        if (!(await dialog.Result)?.Canceled ?? false)
+        {
+            Snackbar.Add("Trade registada na Carteira, com o dossiê guardado.", Severity.Success);
+            Chat.Close();
+            Navigation.NavigateTo("/journal");
+        }
+    }
+
+    private static double Tidy(double value) => Math.Round(value, value >= 100 ? 2 : value >= 1 ? 4 : 6);
+
+    private static string Shorten(string text) => text.Length > 42 ? text[..42] + "…" : text;
+
+    private void OnChatChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadStatusAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Chat.Changed -= OnChatChanged;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

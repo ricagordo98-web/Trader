@@ -22,7 +22,6 @@
     </MudNavGroup>
 
     <MudNavGroup Title="Operar" Icon="@Icons.Material.Filled.Rule" Expanded="@IsOpen("trade")" ExpandedChanged="@(open => Set("trade", open))">
-        <MudNavLink Href="/assistant" Icon="@Icons.Material.Filled.Psychology">Assistente</MudNavLink>
         <MudNavLink Href="/analysis" Icon="@Icons.Material.Filled.FactCheck">Análise de trade</MudNavLink>
         <MudNavLink Href="/system" Icon="@Icons.Material.Filled.Rule">O meu sistema</MudNavLink>
         <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.AccountBalanceWallet">Carteira</MudNavLink>
@@ -44,7 +43,7 @@
         ("track", ["", "session", "community", "calendar"]),
         ("markets", ["trading", "charts", "market"]),
         ("ideas", ["prediction", "projection", "rotation"]),
-        ("trade", ["assistant", "analysis", "system", "journal"]),
+        ("trade", ["analysis", "system", "journal"]),
         ("learn", ["learning", "simulator", "help"])
     ];
 

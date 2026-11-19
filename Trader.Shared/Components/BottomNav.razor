@@ -1,12 +1,14 @@
+@inject AssistantChat Chat
+
 <nav class="bottom-nav" aria-label="Navegação principal">
     <NavLink class="bottom-nav-item" href="/" Match="NavLinkMatch.All">
         <MudIcon Icon="@Icons.Material.Filled.Newspaper" />
         <span>Notícias</span>
     </NavLink>
-    <NavLink class="bottom-nav-item" href="/assistant">
+    <button type="button" class="bottom-nav-item" aria-label="Abrir o assistente" @onclick="Chat.Toggle">
         <MudIcon Icon="@Icons.Material.Filled.Psychology" />
         <span>Assistente</span>
-    </NavLink>
+    </button>
     <NavLink class="bottom-nav-item" href="/prediction">
         <MudIcon Icon="@Icons.Material.Filled.AutoGraph" />
         <span>Predição</span>

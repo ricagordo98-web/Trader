@@ -4,6 +4,7 @@
 @using Trader.Core.Alerts
 @implements IDisposable
 @inject TraderApiClient Api
+@inject AssistantChat Chat
 @inject AuthSession Session
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -69,7 +70,7 @@
                     <MudSpacer />
                     <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FileDownload" OnClick="ExportCsvAsync" Disabled="@(_trades.Count == 0)">Exportar CSV</MudButton>
                     <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FileUpload" OnClick="ImportCsvAsync">Importar CSV</MudButton>
-                    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Psychology" Href="/assistant">Perguntar ao assistente</MudButton>
+                    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Psychology" OnClick="@(() => Chat.Open())">Perguntar ao assistente</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenTradeDialogAsync(null))">Nova trade</MudButton>
                 </div>
 

@@ -130,6 +130,7 @@ public sealed class OllamaAssistantModel(HttpClient httpClient, IOptions<Summary
                     model = _summary.OllamaModel,
                     messages,
                     stream = false,
+                    think = false,
                     keep_alive = "5m",
                     options = new { temperature = 0.2, num_ctx = 8192, num_predict = 900 }
                 },

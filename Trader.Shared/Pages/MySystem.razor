@@ -1,6 +1,7 @@
 @page "/system"
 @implements IDisposable
 @inject TraderApiClient Api
+@inject AssistantChat Chat
 @inject ISnackbar Snackbar
 
 <PageTitle>O meu sistema · Trader</PageTitle>
@@ -9,7 +10,7 @@
     <MudText Typo="Typo.h4" Class="mb-1">O meu sistema</MudText>
     <MudText Typo="Typo.body2" Class="symbol-name mb-4">
         O teu plano de trading, escrito e versionado, com os setups que sabes operar. Cada trade é verificada contra ele, e aqui vês se o sistema funciona e se o estás a seguir.
-        As trades fazem-se na <MudLink Href="/journal" Typo="Typo.body2">Carteira</MudLink> ou pelo <MudLink Href="/assistant" Typo="Typo.body2">Assistente</MudLink>.
+        As trades fazem-se na <MudLink Href="/journal" Typo="Typo.body2">Carteira</MudLink> ou pelo <MudLink OnClick="@(() => Chat.Open())" Typo="Typo.body2" Style="cursor:pointer">Assistente</MudLink>.
     </MudText>
 
     @if (_error is not null)

@@ -20,6 +20,7 @@ public static class ServiceCollectionExtensions
         });
         services.AddScoped<ThemeState>();
         services.AddScoped<TraderApiClient>();
+        services.AddScoped<AssistantChat>();
         services.AddScoped<SymbolDirectory>();
         services.TryAddScoped<IServerEndpointSettings, FixedServerEndpointSettings>();
         return services;

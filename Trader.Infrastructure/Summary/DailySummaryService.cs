@@ -43,7 +43,7 @@ public sealed class OllamaNarrator(HttpClient httpClient, IOptions<SummaryOption
         {
             using HttpResponseMessage response = await httpClient.PostAsJsonAsync(
                 $"{_options.OllamaUrl.TrimEnd('/')}/api/generate",
-                new { model = _options.OllamaModel, prompt = SummaryBuilder.Prompt(summary), stream = false },
+                new { model = _options.OllamaModel, prompt = SummaryBuilder.Prompt(summary), stream = false, think = false },
                 cancellationToken);
             response.EnsureSuccessStatusCode();
 
