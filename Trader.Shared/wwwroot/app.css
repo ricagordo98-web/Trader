@@ -41,6 +41,7 @@ html, body { font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; font-variant-
 .trader-brand { font-weight: 800; letter-spacing: .18em; }
 .trader-appbar { border-bottom: 1px solid var(--mud-palette-lines-default); }
 .trader-drawer { border-right: 1px solid var(--mud-palette-lines-default); }
+.trader-drawer .mud-drawer-content { overflow-x: hidden; }
 .trading-search { max-width: 320px; }
 .sparkline { display: block; margin-left: auto; }
 .chart-dialog { display: flex; flex-direction: column; height: 100%; }

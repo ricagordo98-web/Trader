@@ -1,4 +1,6 @@
 @using System.Globalization
+@using Trader.Core.TradingSystem
+@inject TraderApiClient Api
 
 <MudGrid Spacing="4">
     <MudItem xs="12" md="5">
@@ -53,6 +55,18 @@
                 </MudItem>
                 <MudItem xs="6"><MudNumericField T="double" @bind-Value="_leverage" Label="Alavancagem (1 = sem)" Min="1" Max="500" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" /></MudItem>
                 <MudItem xs="6"><MudNumericField T="double" @bind-Value="_fx" Label="Conversão p/ moeda da conta" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" HelperText="1 se o ativo já está na moeda da conta" /></MudItem>
+                <MudItem xs="6"><MudNumericField T="int" @bind-Value="_holdingDays" Label="Dias a manter" Min="0" Max="365" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" HelperText="Financiamento só com alavancagem > 1" /></MudItem>
+                <MudItem xs="6" Class="d-flex flex-column justify-center">
+                    @if (_atr is { } atr)
+                    {
+                        <MudText Typo="Typo.caption" Class="symbol-name">ATR diário (14): @atr.ToString("0.#####", CultureInfo.InvariantCulture)</MudText>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_entry <= 0)" OnClick="UseAtrStop">Stop a @AtrStopMultiple.ToString("0", CultureInfo.InvariantCulture)× ATR</MudButton>
+                    }
+                    else if (_symbol is not null)
+                    {
+                        <MudText Typo="Typo.caption" Class="symbol-name">@(_atrLoading ? "A calcular o ATR…" : "ATR indisponível")</MudText>
+                    }
+                </MudItem>
             </MudGrid>
         </MudPaper>
     </MudItem>
@@ -91,7 +105,17 @@
                     <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Risco</div><div class="level-value" style="color:var(--mud-palette-error)">@Money(r.RiskAmount)</div><MudText Typo="Typo.caption" Class="symbol-name">com inteiras: @Money(r.ActualRiskAmount)</MudText></div></MudItem>
                     <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Distância do stop</div><div class="level-value">@r.StopDistance.ToString("0.#####", CultureInfo.InvariantCulture)</div><MudText Typo="Typo.caption" Class="symbol-name">@r.StopDistancePercent.ToString("0.00", CultureInfo.InvariantCulture)% do preço</MudText></div></MudItem>
                     <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Valor da posição</div><div class="level-value">@Money(r.Notional)</div></div></MudItem>
-                    <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Custo estimado (ida e volta)</div><div class="level-value">@Money(r.Notional * Costs.RoundTripPercent(_assetClass) / 100)</div><MudText Typo="Typo.caption" Class="symbol-name">@Costs.RoundTripPercent(_assetClass).ToString("0.##", CultureInfo.InvariantCulture)% · pressuposto editável nos backtests</MudText></div></MudItem>
+                    <MudItem xs="6" md="4">
+                        <div class="level-box">
+                            <div class="level-label">Custos estimados</div>
+                            <div class="level-value" style="@(r.CostR > PositionCalculator.MaxRecommendedCostR ? "color:var(--mud-palette-warning)" : string.Empty)">@Money(r.EntryExitCost + r.CarryCost) · @r.CostR.ToString("0.00", CultureInfo.InvariantCulture)R</div>
+                            <MudText Typo="Typo.caption" Class="symbol-name">entrada e saída @Money(r.EntryExitCost)@(r.CarryCost > 0 ? $" + financiamento {Money(r.CarryCost)} ({_holdingDays} dias)" : string.Empty)</MudText>
+                        </div>
+                    </MudItem>
+                    @if (r.StopAtr is { } stopAtr)
+                    {
+                        <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Stop em ATR</div><div class="level-value" style="@(stopAtr < PositionCalculator.MinRecommendedStopAtr ? "color:var(--mud-palette-warning)" : string.Empty)">@stopAtr.ToString("0.0", CultureInfo.InvariantCulture)×</div><MudText Typo="Typo.caption" Class="symbol-name">stop maior = posição menor, mesmo risco</MudText></div></MudItem>
+                    }
                     <MudItem xs="6" md="4"><div class="level-box"><div class="level-label">Margem necessária</div><div class="level-value">@Money(r.MarginRequired)</div><MudText Typo="Typo.caption" Class="symbol-name">@((r.MarginRequired / _capital * 100).ToString("0", CultureInfo.InvariantCulture))% do capital</MudText></div></MudItem>
                     @if (r.RewardAmount is { } reward && r.RiskReward is { } rr)
                     {
@@ -107,7 +131,7 @@
             }
 
             <MudText Typo="Typo.caption" Class="symbol-name my-2">
-                Fórmula: tamanho = (capital × risco%) ÷ (|entrada − stop| × conversão). Não inclui spread nem comissões, nem o preço de execução real (derrapagem).
+                Fórmula: tamanho = (capital × risco%) ÷ (|entrada − stop| × conversão). O tamanho ajusta-se sozinho à volatilidade: um stop em ATR maior dá uma posição menor com o mesmo risco. Os custos usam os pressupostos editáveis nos backtests (@Costs.RoundTripPercent(_assetClass).ToString("0.##", CultureInfo.InvariantCulture)% entrada e saída, @Costs.OvernightPercentPerDay.ToString("0.###", CultureInfo.InvariantCulture)% por dia com alavancagem) e não incluem derrapagem.
             </MudText>
 
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PostAdd" OnClick="RegisterAsync">Registar esta trade no diário</MudButton>
@@ -128,6 +152,12 @@
     private AssetClass _assetClass = AssetClass.Stock;
     private long? _suggestionId;
     private bool _initialised;
+    private int _holdingDays = 5;
+    private double? _atr;
+    private bool _atrLoading;
+    private string? _atrSymbol;
+
+    private const double AtrStopMultiple = 2;
 
     [Parameter] public AccountProfile Account { get; set; } = new(10_000, 1, "EUR");
 
@@ -152,9 +182,9 @@
 
     private bool HasQuote => _symbol is not null && Quotes.TryGetValue(_symbol, out InstrumentQuote? q) && q.Price is not null;
 
-    private PositionResult Result => PositionCalculator.Calculate(new PositionInput(_capital, _risk, _entry, _stop, _target, _leverage, _fx, _assetClass));
+    private PositionResult Result => PositionCalculator.Calculate(new PositionInput(_capital, _risk, _entry, _stop, _target, _leverage, _fx, _assetClass, _holdingDays, Costs.RoundTripPercent(_assetClass), Costs.OvernightPercentPerDay, _atr));
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         if (_initialised)
         {
@@ -179,13 +209,62 @@
         }
 
         _initialised = true;
+        await LoadAtrAsync();
     }
 
-    private void SelectSymbol(string? symbol)
+    private async Task SelectSymbol(string? symbol)
     {
         _symbol = symbol;
         _suggestionId = null;
         ApplyAssetClassFor(symbol);
+        await LoadAtrAsync();
+    }
+
+    private async Task LoadAtrAsync()
+    {
+        if (_symbol == _atrSymbol)
+        {
+            return;
+        }
+
+        _atrSymbol = _symbol;
+        _atr = null;
+
+        if (_symbol is null)
+        {
+            return;
+        }
+
+        _atrLoading = true;
+
+        try
+        {
+            IReadOnlyList<Candle> candles = await Api.GetCandlesAsync(_symbol, "1d", "6mo");
+            double[] atr = SimpleIndicators.Atr(candles);
+
+            if (_symbol == _atrSymbol && atr.Length > 14 && atr[^1] > 0)
+            {
+                _atr = atr[^1];
+            }
+        }
+        catch (HttpRequestException)
+        {
+        }
+        finally
+        {
+            _atrLoading = false;
+        }
+    }
+
+    private void UseAtrStop()
+    {
+        if (_atr is not { } atr || _entry <= 0)
+        {
+            return;
+        }
+
+        bool sell = _stop > _entry;
+        _stop = Tidy(sell ? _entry + AtrStopMultiple * atr : _entry - AtrStopMultiple * atr);
     }
 
     private void ApplyAssetClassFor(string? symbol)
@@ -212,7 +291,7 @@
         }
     }
 
-    private void UseSuggestion(long? id)
+    private async Task UseSuggestion(long? id)
     {
         _suggestionId = id;
         SuggestionDto? suggestion = OpenSuggestions.FirstOrDefault(s => s.Id == id);
@@ -227,6 +306,7 @@
         _stop = Tidy(suggestion.StopLoss);
         _target = Tidy(suggestion.TakeProfit);
         ApplyAssetClassFor(suggestion.Symbol);
+        await LoadAtrAsync();
     }
 
     private Task SaveAccountAsync() => OnSaveAccount.InvokeAsync(new AccountProfile(_capital, _risk, _currency, _maxDailyLoss, _maxTrades));

@@ -23,6 +23,36 @@ public class PositionCalculatorTests
         new(capital, risk, entry, stop, target, leverage, fx, assetClass);
 
     [Fact]
+    public void Calculate_WithLeverage_AddsOvernightCarryAndExpressesCostsInR()
+    {
+        PositionResult result = PositionCalculator.Calculate(Input() with { HoldingDays = 10, RoundTripPercent = 0.1, OvernightPercentPerDay = 0.015 });
+
+        result.EntryExitCost.Should().BeApproximately(5, 1e-9);
+        result.CarryCost.Should().BeApproximately(7.5, 1e-9);
+        result.CostR.Should().BeApproximately(0.125, 1e-9);
+        result.Warnings.Should().Contain(w => w.Contains("0.13R") || w.Contains("0,13R"));
+        result.Warnings.Should().Contain(w => w.Contains("financiamento"));
+    }
+
+    [Fact]
+    public void Calculate_WithoutLeverage_HasNoCarryCost()
+    {
+        PositionResult result = PositionCalculator.Calculate(Input(leverage: 1) with { HoldingDays = 30, RoundTripPercent = 0.1, OvernightPercentPerDay = 0.015 });
+
+        result.CarryCost.Should().Be(0);
+        result.CostR.Should().BeApproximately(0.05, 1e-9);
+    }
+
+    [Fact]
+    public void Calculate_StopInsideOneAtr_WarnsAboutNoise()
+    {
+        PositionResult result = PositionCalculator.Calculate(Input() with { Atr = 4 });
+
+        result.StopAtr.Should().BeApproximately(0.5, 1e-9);
+        result.Warnings.Should().Contain(w => w.Contains("ATR"));
+    }
+
+    [Fact]
     public void Calculate_Long_SizesThePositionFromRiskAndStopDistance()
     {
         PositionResult result = PositionCalculator.Calculate(Input());

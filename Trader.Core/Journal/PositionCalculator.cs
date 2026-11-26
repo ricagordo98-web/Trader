@@ -10,7 +10,11 @@ public sealed record PositionInput(
     double? TakeProfit,
     double Leverage,
     double FxRate,
-    AssetClass AssetClass);
+    AssetClass AssetClass,
+    int HoldingDays = 0,
+    double RoundTripPercent = 0,
+    double OvernightPercentPerDay = 0,
+    double? Atr = null);
 
 public sealed record PositionResult(
     bool IsValid,
@@ -27,13 +31,19 @@ public sealed record PositionResult(
     double Notional,
     double MarginRequired,
     double? RewardAmount,
-    double? RiskReward);
+    double? RiskReward,
+    double EntryExitCost = 0,
+    double CarryCost = 0,
+    double CostR = 0,
+    double? StopAtr = null);
 
 public static class PositionCalculator
 {
     public const double ForexLotSize = 100_000;
     public const double MaxRecommendedRiskPercent = 2;
     public const double MinRecommendedRiskReward = 1.5;
+    public const double MaxRecommendedCostR = 0.1;
+    public const double MinRecommendedStopAtr = 1;
 
     public static double DefaultLeverage(AssetClass assetClass) => assetClass switch
     {
@@ -61,6 +71,10 @@ public static class PositionCalculator
         double wholeUnits = Math.Floor(units);
         double notional = units * input.Entry * input.FxRate;
         double margin = notional / input.Leverage;
+        double entryExitCost = notional * input.RoundTripPercent / 100;
+        double carryCost = input.Leverage > 1 ? notional * input.OvernightPercentPerDay / 100 * Math.Max(0, input.HoldingDays) : 0;
+        double costR = (entryExitCost + carryCost) / riskAmount;
+        double? stopAtr = input.Atr is > 0 ? stopDistance / input.Atr.Value : null;
 
         double? rewardAmount = null;
         double? riskReward = null;
@@ -91,6 +105,21 @@ public static class PositionCalculator
             warnings.Add($"R:R de 1:{rr:0.0} é baixo; precisas de acertar muito mais de metade das vezes para compensar custos.");
         }
 
+        if (costR > MaxRecommendedCostR)
+        {
+            warnings.Add($"Os custos estimados valem {costR:0.00}R. O histórico das sugestões mostra uma vantagem perto de zero, por isso custos destes decidem o resultado. Mantém menos dias em CFD ou usa ações e ETF reais.");
+        }
+
+        if (carryCost > entryExitCost && carryCost > 0)
+        {
+            warnings.Add("O financiamento diário do CFD já custa mais do que a entrada e a saída. Para manter semanas ou meses, ações ou ETF reais (sem alavancagem) não têm este custo.");
+        }
+
+        if (stopAtr is { } atrMultiple && atrMultiple < MinRecommendedStopAtr)
+        {
+            warnings.Add($"O stop está a {atrMultiple:0.0}× ATR, dentro do movimento normal de um dia. É provável ser apanhado por ruído; considera um stop maior com uma posição menor.");
+        }
+
         if (margin > input.Capital)
         {
             warnings.Add("A margem necessária excede o teu capital: não consegues abrir esta posição com este stop tão curto.");
@@ -116,7 +145,11 @@ public static class PositionCalculator
             notional,
             margin,
             rewardAmount,
-            riskReward);
+            riskReward,
+            entryExitCost,
+            carryCost,
+            costR,
+            stopAtr);
     }
 
     private static List<string> Validate(PositionInput input)
