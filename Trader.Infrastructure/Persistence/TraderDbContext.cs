@@ -1,3 +1,4 @@
+using Trader.Core.Arena;
 using Trader.Core.Alerts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,8 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<TradingSetup> TradingSetups => Set<TradingSetup>();
     public DbSet<TradeRecord> TradeRecords => Set<TradeRecord>();
     public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
+    public DbSet<ArenaTrade> ArenaTrades => Set<ArenaTrade>();
+    public DbSet<ArenaEquity> ArenaEquity => Set<ArenaEquity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -239,6 +242,29 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.HasIndex(d => d.Symbol).IsUnique();
             entity.Property(d => d.Symbol).HasMaxLength(32).IsRequired();
             entity.Property(d => d.Json).IsRequired();
+        });
+
+        modelBuilder.Entity<ArenaTrade>(entity =>
+        {
+            entity.HasIndex(t => new { t.BotKey, t.Status });
+            entity.Property(t => t.BotKey).HasMaxLength(32).IsRequired();
+            entity.Property(t => t.Symbol).HasMaxLength(32).IsRequired();
+            entity.Property(t => t.Name).HasMaxLength(128).IsRequired();
+            entity.Property(t => t.AssetClass).HasConversion<string>().HasMaxLength(16);
+            entity.Property(t => t.Direction).HasConversion<string>().HasMaxLength(8);
+            entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(t => t.ExitReason).HasMaxLength(16);
+            entity.Property(t => t.Reason).HasMaxLength(1000).IsRequired();
+            entity.Property(t => t.SignalBarTime).HasConversion(utcTicks);
+            entity.Property(t => t.DecidedAt).HasConversion(utcTicks);
+            entity.Property(t => t.OpenedAt).HasConversion(utcTicks);
+            entity.Property(t => t.ClosedAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<ArenaEquity>(entity =>
+        {
+            entity.HasIndex(e => new { e.BotKey, e.Day }).IsUnique();
+            entity.Property(e => e.BotKey).HasMaxLength(32).IsRequired();
         });
 
         modelBuilder.Entity<Instrument>(entity =>

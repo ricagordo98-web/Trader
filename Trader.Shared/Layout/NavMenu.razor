@@ -19,6 +19,7 @@
         <MudNavLink Href="/prediction" Icon="@Icons.Material.Filled.AutoGraph">Predição</MudNavLink>
         <MudNavLink Href="/projection" Icon="@Icons.Material.Filled.Timeline">Projeção</MudNavLink>
         <MudNavLink Href="/rotation" Icon="@Icons.Material.Filled.Autorenew">Rotação de ETFs</MudNavLink>
+        <MudNavLink Href="/arena" Icon="@Icons.Material.Filled.SmartToy">Arena de robôs</MudNavLink>
     </MudNavGroup>
 
     <MudNavGroup Title="Operar" Icon="@Icons.Material.Filled.Rule" Expanded="@IsOpen("trade")" ExpandedChanged="@(open => Set("trade", open))">
@@ -42,7 +43,7 @@
     [
         ("track", ["", "session", "community", "calendar"]),
         ("markets", ["trading", "charts", "market"]),
-        ("ideas", ["prediction", "projection", "rotation"]),
+        ("ideas", ["prediction", "projection", "rotation", "arena"]),
         ("trade", ["analysis", "system", "journal"]),
         ("learn", ["learning", "simulator", "help"])
     ];

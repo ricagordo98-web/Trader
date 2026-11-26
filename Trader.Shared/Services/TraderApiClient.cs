@@ -6,6 +6,7 @@ using Trader.Core.TradingSystem;
 using Trader.Core.Learning;
 using Trader.Core.Projection;
 using Trader.Core.Rotation;
+using Trader.Core.Arena;
 using Trader.Core.Alerts;
 using Trader.Core.Backtesting;
 using Trader.Core.Charts;
@@ -621,6 +622,21 @@ public sealed class TraderApiClient(HttpClient httpClient)
         return response.IsSuccessStatusCode
             ? (await response.Content.ReadFromJsonAsync<RotationResult>(cancellationToken), null)
             : (null, await ApiError.ReadAsync(response));
+    }
+
+    public async Task<ArenaView?> GetArenaAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<ArenaView>("api/arena", cancellationToken);
+
+    public async Task<string?> RunArenaLiveAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/arena/live/run", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> RunArenaHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/arena/history/run", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
     }
 
     public async Task<IReadOnlyList<JournalTradeDto>> GetTradesAsync(TradeStatus? status = null, CancellationToken cancellationToken = default) =>

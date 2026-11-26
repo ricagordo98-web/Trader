@@ -1,0 +1,362 @@
+@page "/arena"
+@using System.Globalization
+@using Trader.Core.Arena
+@implements IDisposable
+@inject TraderApiClient Api
+
+<PageTitle>Arena de robôs · Trader</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <MudText Typo="Typo.h5" Class="mb-1">Arena de robôs</MudText>
+    <MudText Typo="Typo.body2" Class="symbol-name mb-3">
+        Vários robôs, cada um com @Money(ArenaRules.StartCapital) virtuais e o seu sistema, a abrir e fechar trades sozinhos com as mesmas regras de risco (@ArenaRules.RiskPercent.ToString("0", Pt)% por trade, no máximo @ArenaRules.MaxOpenPositions posições) e os custos reais dos CFDs. O "Aleatório" é o controlo: um robô só tem vantagem se o bater de forma consistente.
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
+    }
+
+    @if (_view?.Status.LastError is { } jobError)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">A última corrida falhou: @jobError</MudAlert>
+    }
+
+    @if (_view is null)
+    {
+        @if (_error is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+    }
+    else
+    {
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4" @bind-ActivePanelIndex="_tab">
+            <MudTabPanel Text="Em tempo real">
+                @{
+                    ArenaLiveOverview live = _view.Live;
+                }
+                <div class="d-flex align-center flex-wrap gap-3 mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_view.Status.LiveRunning" OnClick="RunLiveAsync" StartIcon="@Icons.Material.Filled.PlayArrow">Correr agora</MudButton>
+                    @if (_view.Status.LiveRunning)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        <MudText Typo="Typo.caption" Class="symbol-name">A descarregar velas e a decidir. Com o LLM pode demorar alguns minutos.</MudText>
+                    }
+                    else if (live.StartedAt is { } started)
+                    {
+                        <MudText Typo="Typo.caption" Class="symbol-name">
+                            Em jogo desde @started.ToLocalTime().ToString("dd/MM/yyyy", Pt) · última corrida @(live.LastRunAt?.ToLocalTime().ToString("dd/MM HH:mm", Pt) ?? "-") · LLM: @live.LlmName@(live.LlmEnabled ? string.Empty : " (desligado)")
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Class="symbol-name">Ainda não começou. Corre sozinha todos os dias a partir das 7h; carrega em "Correr agora" para arrancar já.</MudText>
+                    }
+                </div>
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                    Decide com as velas diárias já fechadas e entra na abertura seguinte. Os resultados em tempo real precisam de meses: com menos de @ArenaRules.MinTradesForVerdict trades fechadas por robô, qualquer diferença pode ser sorte.
+                </MudAlert>
+                @Leaderboard(live.Bots, "live")
+            </MudTabPanel>
+
+            <MudTabPanel Text="Histórico (5 anos)">
+                <div class="d-flex align-center flex-wrap gap-3 mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_view.Status.HistoryRunning" OnClick="RunHistoryAsync" StartIcon="@Icons.Material.Filled.History">Correr no histórico</MudButton>
+                    @if (_view.Status.HistoryRunning)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                        <MudText Typo="Typo.caption" Class="symbol-name">A descarregar 5 anos de velas da watchlist e a simular. Pode demorar um ou dois minutos.</MudText>
+                    }
+                    else if (_view.History is { } done)
+                    {
+                        <MudText Typo="Typo.caption" Class="symbol-name">Último teste: @done.GeneratedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Pt) · de @done.From.ToString("MM/yyyy", Pt) a @done.To.ToString("MM/yyyy", Pt) · @done.Symbols ativos</MudText>
+                    }
+                </div>
+
+                @if (_view.History is { } history)
+                {
+                    @Leaderboard(history.Bots, "history")
+
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-4 mt-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-2">Como ler isto</MudText>
+                        <ul class="about-list">
+                            @foreach (string note in history.Notes)
+                            {
+                                <li>@note</li>
+                            }
+                        </ul>
+                    </MudPaper>
+                }
+                else if (!_view.Status.HistoryRunning)
+                {
+                    <MudText Typo="Typo.body2">Ainda não correste o teste no histórico.</MudText>
+                }
+            </MudTabPanel>
+        </MudTabs>
+    }
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+    private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5);
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Dictionary<string, string> _selected = [];
+    private ArenaView? _view;
+    private string? _error;
+    private int _tab;
+    private bool _polling;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _view = await Api.GetArenaAsync(_cts.Token);
+            _error = null;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar a arena. Verifica se o servidor está a correr.";
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        if (_view?.Status is { LiveRunning: true } or { HistoryRunning: true })
+        {
+            _ = PollAsync();
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        if (_polling)
+        {
+            return;
+        }
+
+        _polling = true;
+
+        try
+        {
+            while (!_cts.IsCancellationRequested)
+            {
+                await Task.Delay(PollEvery, _cts.Token);
+                _view = await Api.GetArenaAsync(_cts.Token) ?? _view;
+                await InvokeAsync(StateHasChanged);
+
+                if (_view?.Status is { LiveRunning: false, HistoryRunning: false })
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private async Task RunLiveAsync() => await StartAsync(Api.RunArenaLiveAsync);
+
+    private async Task RunHistoryAsync() => await StartAsync(Api.RunArenaHistoryAsync);
+
+    private async Task StartAsync(Func<CancellationToken, Task<string?>> start)
+    {
+        try
+        {
+            _error = await start(_cts.Token);
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível arrancar. Verifica se o servidor está a correr.";
+        }
+
+        await LoadAsync();
+    }
+
+    private void Select(string tab, string key)
+    {
+        if (_selected.GetValueOrDefault(tab) == key)
+        {
+            _selected.Remove(tab);
+        }
+        else
+        {
+            _selected[tab] = key;
+        }
+    }
+
+    private RenderFragment Leaderboard(IReadOnlyList<ArenaBotResult> bots, string tab) => __builder =>
+    {
+        List<ArenaBotResult> ranked = bots.OrderByDescending(b => b.Equity).ToList();
+        ArenaBotResult? selected = ranked.FirstOrDefault(b => b.Key == _selected.GetValueOrDefault(tab));
+
+        <MudPaper Elevation="0" Outlined="true">
+            <div style="overflow-x:auto">
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Robô</th>
+                            <th style="text-align:right">Capital</th>
+                            <th style="text-align:right">Retorno</th>
+                            <th style="text-align:right">Trades</th>
+                            <th style="text-align:right">Acerto</th>
+                            <th style="text-align:right">R médio (IC 95%)</th>
+                            <th style="text-align:right">Pior queda</th>
+                            <th>Veredito</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < ranked.Count; i++)
+                        {
+                            ArenaBotResult bot = ranked[i];
+                            int position = i + 1;
+                            <tr @onclick="@(() => Select(tab, bot.Key))" style="cursor:pointer" class="@(selected?.Key == bot.Key ? "mud-selected-item" : string.Empty)">
+                                <td>@position</td>
+                                <td>
+                                    <div class="d-flex align-center gap-1">
+                                        <span>@bot.Name</span>
+                                        @if (bot.Kind is ArenaBotKind.LlmFilter or ArenaBotKind.LlmFree)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Class="ma-0">LLM</MudChip>
+                                        }
+                                    </div>
+                                </td>
+                                <td style="text-align:right">@Money(bot.Equity)</td>
+                                <td style="text-align:right" class="@(bot.ReturnPercent >= 0 ? "mud-success-text" : "mud-error-text")">@bot.ReturnPercent.ToString("+0.0;-0.0", Pt)%</td>
+                                <td style="text-align:right">@bot.Stats.Count@(bot.Open.Count > 0 ? $" (+{bot.Open.Count})" : string.Empty)</td>
+                                <td style="text-align:right">@(bot.Stats.Count > 0 ? bot.Stats.WinRate.ToString("P0", Pt) : "-")</td>
+                                <td style="text-align:right">@AverageR(bot.Stats)</td>
+                                <td style="text-align:right">@bot.MaxDrawdownPercent.ToString("0.0", Pt)%</td>
+                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@VerdictColor(bot.Verdict)" Class="ma-0">@VerdictLabel(bot.Verdict)</MudChip></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+        </MudPaper>
+        <MudText Typo="Typo.caption" Class="symbol-name d-block mt-1">Carrega num robô para ver a curva de capital, as posições e as trades.</MudText>
+
+        @if (selected is { } detail)
+        {
+            <MudPaper Elevation="0" Outlined="true" Class="pa-4 mt-3">
+                <MudText Typo="Typo.subtitle1">@detail.Name</MudText>
+                <MudText Typo="Typo.body2" Class="symbol-name mb-2">@detail.Description</MudText>
+                <MudText Typo="Typo.body2" Class="mb-1"><strong>Veredito:</strong> @detail.VerdictText</MudText>
+                @if (detail.Note is { } note)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1"><strong>Hoje:</strong> @note</MudText>
+                }
+
+                @if (detail.Curve.Count > 1)
+                {
+                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-2">Ganho ou perda acumulado face aos @Money(ArenaRules.StartCapital) iniciais</MudText>
+                    <CumulativeCurve Points="@detail.Curve.Select(c => c.Equity - ArenaRules.StartCapital).ToList()" />
+                }
+
+                @if (detail.Open.Count > 0)
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Posições abertas e ordens à espera</MudText>
+                    @Trades(detail.Open, open: true)
+                }
+
+                @if (detail.Recent.Count > 0)
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Últimas trades fechadas</MudText>
+                    @Trades(detail.Recent, open: false)
+                }
+                else if (detail.Kind != ArenaBotKind.BuyAndHold)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-3">Ainda sem trades fechadas.</MudText>
+                }
+            </MudPaper>
+        }
+    };
+
+    private RenderFragment Trades(IReadOnlyList<ArenaTradeView> trades, bool open) => __builder =>
+    {
+        <div style="overflow-x:auto">
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>Ativo</th>
+                        <th>Direção</th>
+                        <th>Entrada</th>
+                        <th style="text-align:right">Preço</th>
+                        <th style="text-align:right">@(open ? "Stop / alvo" : "Saída")</th>
+                        <th style="text-align:right">@(open ? "Resultado agora" : "Resultado")</th>
+                        <th>Porquê</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (ArenaTradeView trade in trades)
+                    {
+                        <tr>
+                            <td>@trade.Symbol</td>
+                            <td>@(trade.Direction == TradeDirection.Buy ? "Compra" : "Venda")</td>
+                            <td>@(trade.EntryTime?.ToLocalTime().ToString("dd/MM/yy", Pt) ?? "à espera")</td>
+                            <td style="text-align:right">@Price(trade.Entry)</td>
+                            <td style="text-align:right">
+                                @if (open)
+                                {
+                                    @($"{Price(trade.StopLoss)} / {Price(trade.TakeProfit)}")
+                                }
+                                else
+                                {
+                                    @($"{Price(trade.Exit)} ({trade.ExitReason}, {trade.ExitTime?.ToLocalTime().ToString("dd/MM/yy", Pt)})")
+                                }
+                            </td>
+                            <td style="text-align:right" class="@((trade.NetPnl ?? 0) >= 0 ? "mud-success-text" : "mud-error-text")">
+                                @(trade.NetPnl is { } pnl ? Money(pnl) : "-")@(trade.NetR is { } r ? $" ({r.ToString("+0.00;-0.00", Pt)} R)" : string.Empty)
+                            </td>
+                            <td style="min-width:240px"><MudText Typo="Typo.caption">@trade.Reason</MudText></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+    };
+
+    private static string Money(double value) => value.ToString("#,##0", Pt) + " €";
+
+    private static string Price(double? value) => value is { } v ? v.ToString(v >= 100 ? "0.00" : "0.####", Pt) : "-";
+
+    private static string AverageR(PerformanceGroup stats) => stats.AverageR is { } mean
+        ? stats.CiLow is { } low && stats.CiHigh is { } high
+            ? $"{mean.ToString("+0.00;-0.00", Pt)} ({low.ToString("+0.00;-0.00", Pt)} a {high.ToString("+0.00;-0.00", Pt)})"
+            : mean.ToString("+0.00;-0.00", Pt)
+        : "-";
+
+    private static string VerdictLabel(string verdict) => verdict switch
+    {
+        ArenaVerdicts.Better => "Bate o Aleatório",
+        ArenaVerdicts.Worse => "Pior que o Aleatório",
+        ArenaVerdicts.NoEdge => "Sem vantagem",
+        ArenaVerdicts.Control => "Controlo",
+        ArenaVerdicts.Reference => "Referência",
+        _ => "Amostra pequena"
+    };
+
+    private static Color VerdictColor(string verdict) => verdict switch
+    {
+        ArenaVerdicts.Better => Color.Success,
+        ArenaVerdicts.Worse => Color.Error,
+        ArenaVerdicts.Control or ArenaVerdicts.Reference => Color.Info,
+        _ => Color.Default
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

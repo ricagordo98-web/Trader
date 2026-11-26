@@ -126,6 +126,7 @@ app.MapChartTemplateEndpoints();
 app.MapSummaryEndpoints();
 app.MapSettingsEndpoints();
 app.MapTradingSystemEndpoints();
+app.MapArenaEndpoints();
 app.MapHub<NewsHub>("/hubs/news").RequireAuthorization();
 
 app.MapRazorComponents<App>()

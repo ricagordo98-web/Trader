@@ -293,6 +293,134 @@ namespace Trader.Infrastructure.Persistence.Migrations
                     b.ToTable("PriceAlerts");
                 });
 
+            modelBuilder.Entity("Trader.Core.Arena.ArenaEquity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BotKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Equity")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BotKey", "Day")
+                        .IsUnique();
+
+                    b.ToTable("ArenaEquity");
+                });
+
+            modelBuilder.Entity("Trader.Core.Arena.ArenaTrade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AssetClass")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BarsHeld")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BotKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ClosedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("DecidedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("EntryPrice")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ExitPrice")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ExitReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("LastPrice")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("MaxBars")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("NetPnl")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("NetR")
+                        .HasColumnType("REAL");
+
+                    b.Property<long?>("OpenedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Quantity")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("RiskAmount")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("SignalBarTime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("StopDistance")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("StopLoss")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("TakeProfit")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("TargetDistance")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BotKey", "Status");
+
+                    b.ToTable("ArenaTrades");
+                });
+
             modelBuilder.Entity("Trader.Core.Journal.JournalTrade", b =>
                 {
                     b.Property<long>("Id")

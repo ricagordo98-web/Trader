@@ -1,4 +1,5 @@
 using Trader.Infrastructure.TradingSystem;
+using Trader.Infrastructure.Arena;
 using Trader.Infrastructure.Assistant;
 using Trader.Infrastructure.Agender;
 using Trader.Infrastructure.Analysis;
@@ -117,6 +118,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHttpClient<OllamaAssistantModel>(client => client.Timeout = TimeSpan.FromMinutes(3));
         services.AddScoped<IAssistantModel, FallbackAssistantModel>();
         services.AddScoped<ITradingSystemService, TradingSystemService>();
+        services.AddHttpClient<IArenaLlm, OllamaArenaModel>(client => client.Timeout = TimeSpan.FromMinutes(3));
+        services.AddScoped<IArenaService, ArenaService>();
+        services.AddSingleton<ArenaJobs>();
+        services.AddHostedService<ArenaWorker>();
         services.AddScoped<ITradeDossierService, TradeDossierService>();
         services.AddScoped<IAssistantService, AssistantService>();
         services.AddSingleton<IRadarService, RadarService>();

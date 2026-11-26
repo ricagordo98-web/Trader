@@ -203,7 +203,7 @@ public static class SetupBacktester
         return new SetupBacktestResult(result, bySymbol, trades.OrderByDescending(t => t.EntryTime).Take(30).ToList(), symbolsTested, costR, verdict);
     }
 
-    private static TradeDirection? Signal(SetupStrategy strategy, IReadOnlyList<Candle> c, int i, double[] ema20, double[] ema50, double[] ema200, double[] rsi, int lookback)
+    public static TradeDirection? Signal(SetupStrategy strategy, IReadOnlyList<Candle> c, int i, double[] ema20, double[] ema50, double[] ema200, double[] rsi, int lookback)
     {
         TradeDirection? direction = strategy.Entry switch
         {
