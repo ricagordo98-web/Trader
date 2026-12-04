@@ -31,51 +31,56 @@
     }
     else
     {
-        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4" @bind-ActivePanelIndex="_tab">
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="_tab">
             <MudTabPanel Text="Em tempo real">
                 @{
                     ArenaLiveOverview live = _view.Live;
                 }
-                <div class="d-flex align-center flex-wrap gap-3 mb-3">
+                <div class="arena-toolbar">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_view.Status.LiveRunning" OnClick="RunLiveAsync" StartIcon="@Icons.Material.Filled.PlayArrow">Correr agora</MudButton>
-                    @if (_view.Status.LiveRunning)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                        <MudText Typo="Typo.caption" Class="symbol-name">A descarregar velas e a decidir. Com o LLM pode demorar alguns minutos.</MudText>
-                    }
-                    else if (live.StartedAt is { } started)
-                    {
-                        <MudText Typo="Typo.caption" Class="symbol-name">
-                            Em jogo desde @started.ToLocalTime().ToString("dd/MM/yyyy", Pt) · última corrida @(live.LastRunAt?.ToLocalTime().ToString("dd/MM HH:mm", Pt) ?? "-") · LLM: @live.LlmName@(live.LlmEnabled ? string.Empty : " (desligado)")
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.caption" Class="symbol-name">Ainda não começou. Corre sozinha todos os dias a partir das 7h; carrega em "Correr agora" para arrancar já.</MudText>
-                    }
+                    <div class="arena-toolbar-text">
+                        @if (_view.Status.LiveRunning)
+                        {
+                            <MudText Typo="Typo.body2"><MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Style="width:14px;height:14px" />A descarregar velas e a decidir. Com o LLM pode demorar alguns minutos.</MudText>
+                        }
+                        else if (live.StartedAt is { } started)
+                        {
+                            <MudText Typo="Typo.body2">Em jogo desde @started.ToLocalTime().ToString("dd/MM/yyyy", Pt) · última corrida @(live.LastRunAt?.ToLocalTime().ToString("dd/MM HH:mm", Pt) ?? "-")</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">Ainda não começou. Corre sozinha todos os dias a partir das 7h, ou carrega em "Correr agora".</MudText>
+                        }
+                        <MudText Typo="Typo.caption" Class="symbol-name">Decide com as velas diárias já fechadas e entra na abertura seguinte · LLM: @live.LlmName@(live.LlmEnabled ? string.Empty : " (desligado)")</MudText>
+                    </div>
                 </div>
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-                    Decide com as velas diárias já fechadas e entra na abertura seguinte. Os resultados em tempo real precisam de meses: com menos de @ArenaRules.MinTradesForVerdict trades fechadas por robô, qualquer diferença pode ser sorte.
-                </MudAlert>
+                @Summary(live.Bots)
                 @Leaderboard(live.Bots, "live")
             </MudTabPanel>
 
             <MudTabPanel Text="Histórico (5 anos)">
-                <div class="d-flex align-center flex-wrap gap-3 mb-3">
+                <div class="arena-toolbar">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_view.Status.HistoryRunning" OnClick="RunHistoryAsync" StartIcon="@Icons.Material.Filled.History">Correr no histórico</MudButton>
-                    @if (_view.Status.HistoryRunning)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                        <MudText Typo="Typo.caption" Class="symbol-name">A descarregar 5 anos de velas da watchlist e a simular. Pode demorar um ou dois minutos.</MudText>
-                    }
-                    else if (_view.History is { } done)
-                    {
-                        <MudText Typo="Typo.caption" Class="symbol-name">Último teste: @done.GeneratedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Pt) · de @done.From.ToString("MM/yyyy", Pt) a @done.To.ToString("MM/yyyy", Pt) · @done.Symbols ativos</MudText>
-                    }
+                    <div class="arena-toolbar-text">
+                        @if (_view.Status.HistoryRunning)
+                        {
+                            <MudText Typo="Typo.body2"><MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Style="width:14px;height:14px" />A descarregar 5 anos de velas da watchlist e a simular. Pode demorar um ou dois minutos.</MudText>
+                        }
+                        else if (_view.History is { } done)
+                        {
+                            <MudText Typo="Typo.body2">Último teste: @done.GeneratedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Pt)</MudText>
+                            <MudText Typo="Typo.caption" Class="symbol-name">De @done.From.ToString("MM/yyyy", Pt) a @done.To.ToString("MM/yyyy", Pt) · @done.Symbols ativos · só robôs de regras</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">Ainda não correste o teste no histórico.</MudText>
+                        }
+                    </div>
                 </div>
 
                 @if (_view.History is { } history)
                 {
+                    @Summary(history.Bots)
                     @Leaderboard(history.Bots, "history")
 
                     <MudPaper Elevation="0" Outlined="true" Class="pa-4 mt-4">
@@ -88,10 +93,6 @@
                         </ul>
                     </MudPaper>
                 }
-                else if (!_view.Status.HistoryRunning)
-                {
-                    <MudText Typo="Typo.body2">Ainda não correste o teste no histórico.</MudText>
-                }
             </MudTabPanel>
         </MudTabs>
     }
@@ -100,9 +101,11 @@
 @code {
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
     private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(5);
+    private const int CollapsedTrades = 10;
 
     private readonly CancellationTokenSource _cts = new();
     private readonly Dictionary<string, string> _selected = [];
+    private readonly HashSet<string> _showAllTrades = [];
     private ArenaView? _view;
     private string? _error;
     private int _tab;
@@ -182,159 +185,252 @@
         await LoadAsync();
     }
 
-    private void Select(string tab, string key)
+    private void Select(string tab, string key) => _selected[tab] = key;
+
+    private void ToggleTrades(string tab)
     {
-        if (_selected.GetValueOrDefault(tab) == key)
+        if (!_showAllTrades.Remove(tab))
         {
-            _selected.Remove(tab);
-        }
-        else
-        {
-            _selected[tab] = key;
+            _showAllTrades.Add(tab);
         }
     }
+
+    private static bool IsRanked(IReadOnlyList<ArenaBotResult> bots) =>
+        bots.Count > 0 && bots.Max(b => b.Equity) - bots.Min(b => b.Equity) >= 1;
+
+    private RenderFragment Summary(IReadOnlyList<ArenaBotResult> bots) => __builder =>
+    {
+        ArenaBotResult? benchmark = bots.FirstOrDefault(b => b.Kind == ArenaBotKind.BuyAndHold);
+        List<ArenaBotResult> traders = bots.Where(b => b.Kind is not (ArenaBotKind.BuyAndHold or ArenaBotKind.Random)).ToList();
+        ArenaBotResult? leader = IsRanked(bots) ? bots.MaxBy(b => b.Equity) : null;
+        int aheadOfIndex = benchmark is null ? 0 : traders.Count(b => b.Equity > benchmark.Equity + 0.5);
+        int better = traders.Count(b => b.Verdict == ArenaVerdicts.Better);
+        int withVerdict = traders.Count(b => b.Verdict is ArenaVerdicts.Better or ArenaVerdicts.Worse or ArenaVerdicts.NoEdge);
+        int closed = bots.Sum(b => b.Stats.Count);
+        int open = bots.Sum(b => b.Open.Count);
+
+        <div class="arena-tiles">
+            <div class="level-box">
+                <div class="level-label">Na frente</div>
+                @if (leader is not null)
+                {
+                    <div class="level-value">@leader.Name</div>
+                    <div class="arena-tile-sub @(leader.ReturnPercent >= 0 ? "mud-success-text" : "mud-error-text")">@leader.ReturnPercent.ToString("+0.0;-0.0", Pt)%</div>
+                }
+                else
+                {
+                    <div class="level-value">Empate</div>
+                    <div class="arena-tile-sub">Todos com @Money(ArenaRules.StartCapital)</div>
+                }
+            </div>
+            <div class="level-box">
+                <div class="level-label">À frente do SPY</div>
+                <div class="level-value">@aheadOfIndex de @traders.Count</div>
+                <div class="arena-tile-sub">SPY @(benchmark is null ? "-" : benchmark.ReturnPercent.ToString("+0.0;-0.0", Pt) + "%")</div>
+            </div>
+            <div class="level-box">
+                <div class="level-label">Batem o Aleatório</div>
+                <div class="level-value">@better de @traders.Count</div>
+                <div class="arena-tile-sub">@(withVerdict == 0 ? "Ainda nenhum com amostra suficiente" : $"{withVerdict} com amostra suficiente")</div>
+            </div>
+            <div class="level-box">
+                <div class="level-label">Trades</div>
+                <div class="level-value">@closed fechadas</div>
+                <div class="arena-tile-sub">@open abertas ou à espera</div>
+            </div>
+        </div>
+    };
 
     private RenderFragment Leaderboard(IReadOnlyList<ArenaBotResult> bots, string tab) => __builder =>
     {
         List<ArenaBotResult> ranked = bots.OrderByDescending(b => b.Equity).ToList();
-        ArenaBotResult? selected = ranked.FirstOrDefault(b => b.Key == _selected.GetValueOrDefault(tab));
+        bool isRanked = IsRanked(ranked);
+        int rank = 0;
+        double maxMove = Math.Max(ranked.Count == 0 ? 0 : ranked.Max(b => Math.Abs(b.ReturnPercent)), 0.0001);
+        ArenaBotResult? selected = ranked.FirstOrDefault(b => b.Key == _selected.GetValueOrDefault(tab)) ?? ranked.FirstOrDefault();
 
-        <MudPaper Elevation="0" Outlined="true">
-            <div style="overflow-x:auto">
-                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Robô</th>
-                            <th style="text-align:right">Capital</th>
-                            <th style="text-align:right">Retorno</th>
-                            <th style="text-align:right">Trades</th>
-                            <th style="text-align:right">Acerto</th>
-                            <th style="text-align:right">R médio (IC 95%)</th>
-                            <th style="text-align:right">Pior queda</th>
-                            <th>Veredito</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (int i = 0; i < ranked.Count; i++)
-                        {
-                            ArenaBotResult bot = ranked[i];
-                            int position = i + 1;
-                            <tr @onclick="@(() => Select(tab, bot.Key))" style="cursor:pointer" class="@(selected?.Key == bot.Key ? "mud-selected-item" : string.Empty)">
-                                <td>@position</td>
-                                <td>
-                                    <div class="d-flex align-center gap-1">
-                                        <span>@bot.Name</span>
-                                        @if (bot.Kind is ArenaBotKind.LlmFilter or ArenaBotKind.LlmFree)
-                                        {
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" Class="ma-0">LLM</MudChip>
-                                        }
-                                    </div>
-                                </td>
-                                <td style="text-align:right">@Money(bot.Equity)</td>
-                                <td style="text-align:right" class="@(bot.ReturnPercent >= 0 ? "mud-success-text" : "mud-error-text")">@bot.ReturnPercent.ToString("+0.0;-0.0", Pt)%</td>
-                                <td style="text-align:right">@bot.Stats.Count@(bot.Open.Count > 0 ? $" (+{bot.Open.Count})" : string.Empty)</td>
-                                <td style="text-align:right">@(bot.Stats.Count > 0 ? bot.Stats.WinRate.ToString("P0", Pt) : "-")</td>
-                                <td style="text-align:right">@AverageR(bot.Stats)</td>
-                                <td style="text-align:right">@bot.MaxDrawdownPercent.ToString("0.0", Pt)%</td>
-                                <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@VerdictColor(bot.Verdict)" Class="ma-0">@VerdictLabel(bot.Verdict)</MudChip></td>
+        <div class="arena-layout">
+            <MudPaper Elevation="0" Outlined="true" Class="arena-board">
+                <div class="arena-scroll">
+                    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="arena-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px">#</th>
+                                <th>Robô</th>
+                                <th style="text-align:right">Retorno</th>
+                                <th style="text-align:right">Trades</th>
+                                <th style="text-align:right">Acerto</th>
+                                <th style="text-align:right">R médio</th>
+                                <th style="text-align:right">Pior queda</th>
+                                <th>Veredito</th>
                             </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </div>
-        </MudPaper>
-        <MudText Typo="Typo.caption" Class="symbol-name d-block mt-1">Carrega num robô para ver a curva de capital, as posições e as trades.</MudText>
-
-        @if (selected is { } detail)
-        {
-            <MudPaper Elevation="0" Outlined="true" Class="pa-4 mt-3">
-                <MudText Typo="Typo.subtitle1">@detail.Name</MudText>
-                <MudText Typo="Typo.body2" Class="symbol-name mb-2">@detail.Description</MudText>
-                <MudText Typo="Typo.body2" Class="mb-1"><strong>Veredito:</strong> @detail.VerdictText</MudText>
-                @if (detail.Note is { } note)
-                {
-                    <MudText Typo="Typo.body2" Class="mb-1"><strong>Hoje:</strong> @note</MudText>
-                }
-
-                @if (detail.Curve.Count > 1)
-                {
-                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-2">Ganho ou perda acumulado face aos @Money(ArenaRules.StartCapital) iniciais</MudText>
-                    <CumulativeCurve Points="@detail.Curve.Select(c => c.Equity - ArenaRules.StartCapital).ToList()" />
-                }
-
-                @if (detail.Open.Count > 0)
-                {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Posições abertas e ordens à espera</MudText>
-                    @Trades(detail.Open, open: true)
-                }
-
-                @if (detail.Recent.Count > 0)
-                {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Últimas trades fechadas</MudText>
-                    @Trades(detail.Recent, open: false)
-                }
-                else if (detail.Kind != ArenaBotKind.BuyAndHold)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-3">Ainda sem trades fechadas.</MudText>
-                }
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < ranked.Count; i++)
+                            {
+                                ArenaBotResult bot = ranked[i];
+                                rank = i > 0 && ranked[i - 1].Equity - bot.Equity < 1 ? rank : i + 1;
+                                int position = rank;
+                                double width = Math.Abs(bot.ReturnPercent) / maxMove * 50;
+                                <tr @onclick="@(() => Select(tab, bot.Key))" style="cursor:pointer" class="@(selected?.Key == bot.Key ? "arena-row-selected" : string.Empty)">
+                                    <td>
+                                        <span class="arena-rank @(isRanked && position <= 3 ? $"top{position}" : string.Empty)">@(isRanked ? position.ToString(Pt) : "–")</span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-center gap-1">
+                                            <span class="arena-bot-name">@bot.Name</span>
+                                            @if (bot.Kind is ArenaBotKind.LlmFilter or ArenaBotKind.LlmFree)
+                                            {
+                                                <span class="arena-tag llm">LLM</span>
+                                            }
+                                        </div>
+                                        <div class="arena-sub">@KindLabel(bot.Kind)</div>
+                                    </td>
+                                    <td style="text-align:right;min-width:120px">
+                                        <div class="@(bot.ReturnPercent >= 0 ? "mud-success-text" : "mud-error-text")" style="font-weight:600">@bot.ReturnPercent.ToString("+0.0;-0.0", Pt)%</div>
+                                        <div class="signal-bar arena-bar">
+                                            <div class="signal-bar-fill @(bot.ReturnPercent >= 0 ? "positive" : "negative")" style="width:@(width.ToString("0.##", CultureInfo.InvariantCulture))%"></div>
+                                            <div class="signal-bar-mid"></div>
+                                        </div>
+                                        <div class="arena-sub">@Money(bot.Equity)</div>
+                                    </td>
+                                    <td style="text-align:right">
+                                        <div>@bot.Stats.Count</div>
+                                        @if (bot.Open.Count > 0)
+                                        {
+                                            <div class="arena-sub">+@bot.Open.Count abertas</div>
+                                        }
+                                    </td>
+                                    <td style="text-align:right">@(bot.Stats.Count > 0 ? bot.Stats.WinRate.ToString("P0", Pt) : "-")</td>
+                                    <td style="text-align:right">
+                                        @if (bot.Stats.AverageR is { } mean)
+                                        {
+                                            <div class="@(mean >= 0 ? "mud-success-text" : "mud-error-text")">@mean.ToString("+0.00;-0.00", Pt)</div>
+                                            @if (bot.Stats.CiLow is { } low && bot.Stats.CiHigh is { } high)
+                                            {
+                                                <div class="arena-sub" title="Intervalo de confiança de 95%">@low.ToString("+0.00;-0.00", Pt) a @high.ToString("+0.00;-0.00", Pt)</div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span>-</span>
+                                        }
+                                    </td>
+                                    <td style="text-align:right">@(bot.MaxDrawdownPercent > 0 ? "-" + bot.MaxDrawdownPercent.ToString("0.0", Pt) + "%" : "-")</td>
+                                    <td>@Verdict(bot)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </div>
             </MudPaper>
+
+            @if (selected is { } detail)
+            {
+                <MudPaper Elevation="0" Outlined="true" Class="pa-4 arena-detail">
+                    <div class="d-flex align-center gap-2">
+                        <MudText Typo="Typo.h6" Style="flex:1">@detail.Name</MudText>
+                        <span class="@(detail.ReturnPercent >= 0 ? "mud-success-text" : "mud-error-text")" style="font-weight:700">@detail.ReturnPercent.ToString("+0.0;-0.0", Pt)%</span>
+                    </div>
+                    <MudText Typo="Typo.body2" Class="symbol-name mb-3">@detail.Description</MudText>
+
+                    <div class="arena-detail-stats mb-3">
+                        <div class="level-box"><div class="level-label">Capital</div><div class="level-value">@Money(detail.Equity)</div></div>
+                        <div class="level-box"><div class="level-label">Trades</div><div class="level-value">@detail.Stats.Count</div></div>
+                        <div class="level-box"><div class="level-label">Pior queda</div><div class="level-value">@(detail.MaxDrawdownPercent > 0 ? "-" + detail.MaxDrawdownPercent.ToString("0.0", Pt) + "%" : "-")</div></div>
+                    </div>
+
+                    <MudText Typo="Typo.body2" Class="mb-1"><strong>Veredito:</strong> @detail.VerdictText</MudText>
+                    @if (detail.Note is { } note)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-1"><strong>Hoje:</strong> @note</MudText>
+                    }
+
+                    @if (detail.Curve.Count > 1 && detail.Curve.Max(c => c.Equity) - detail.Curve.Min(c => c.Equity) >= 1)
+                    {
+                        <div class="sheet-section">Ganho ou perda face aos @Money(ArenaRules.StartCapital)</div>
+                        <CumulativeCurve Points="@detail.Curve.Select(c => c.Equity - ArenaRules.StartCapital).ToList()" />
+                    }
+
+                    @if (detail.Open.Count > 0)
+                    {
+                        <div class="sheet-section">Posições abertas e ordens à espera</div>
+                        @Trades(detail.Open, open: true)
+                    }
+
+                    @if (detail.Recent.Count > 0)
+                    {
+                        bool showAll = _showAllTrades.Contains(tab);
+                        <div class="sheet-section">Últimas trades fechadas</div>
+                        @Trades(showAll ? detail.Recent : detail.Recent.Take(CollapsedTrades).ToList(), open: false)
+                        @if (detail.Recent.Count > CollapsedTrades)
+                        {
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Class="mt-2" OnClick="@(() => ToggleTrades(tab))">@(showAll ? "Mostrar menos" : $"Mostrar as {detail.Recent.Count} últimas")</MudButton>
+                        }
+                    }
+                    else if (detail.Kind != ArenaBotKind.BuyAndHold && detail.Open.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="symbol-name mt-3">Ainda sem trades.</MudText>
+                    }
+                </MudPaper>
+            }
+        </div>
+    };
+
+    private RenderFragment Verdict(ArenaBotResult bot) => __builder =>
+    {
+        if (bot.Verdict is ArenaVerdicts.Small or ArenaVerdicts.LiveOnly)
+        {
+            int count = Math.Min(bot.Stats.Count, ArenaRules.MinTradesForVerdict);
+            <div class="arena-progress" title="Trades fechadas até haver veredito">
+                <div class="arena-sub">@(bot.Stats.Count >= ArenaRules.MinTradesForVerdict ? "À espera do Aleatório" : $"{count}/{ArenaRules.MinTradesForVerdict} trades")</div>
+                <div class="arena-progress-track"><div class="arena-progress-fill" style="width:@((count * 100.0 / ArenaRules.MinTradesForVerdict).ToString("0", CultureInfo.InvariantCulture))%"></div></div>
+            </div>
+        }
+        else
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@VerdictColor(bot.Verdict)" Class="ma-0">@VerdictLabel(bot.Verdict)</MudChip>
         }
     };
 
     private RenderFragment Trades(IReadOnlyList<ArenaTradeView> trades, bool open) => __builder =>
     {
-        <div style="overflow-x:auto">
-            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                <thead>
-                    <tr>
-                        <th>Ativo</th>
-                        <th>Direção</th>
-                        <th>Entrada</th>
-                        <th style="text-align:right">Preço</th>
-                        <th style="text-align:right">@(open ? "Stop / alvo" : "Saída")</th>
-                        <th style="text-align:right">@(open ? "Resultado agora" : "Resultado")</th>
-                        <th>Porquê</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (ArenaTradeView trade in trades)
-                    {
-                        <tr>
-                            <td>@trade.Symbol</td>
-                            <td>@(trade.Direction == TradeDirection.Buy ? "Compra" : "Venda")</td>
-                            <td>@(trade.EntryTime?.ToLocalTime().ToString("dd/MM/yy", Pt) ?? "à espera")</td>
-                            <td style="text-align:right">@Price(trade.Entry)</td>
-                            <td style="text-align:right">
-                                @if (open)
-                                {
-                                    @($"{Price(trade.StopLoss)} / {Price(trade.TakeProfit)}")
-                                }
-                                else
-                                {
-                                    @($"{Price(trade.Exit)} ({trade.ExitReason}, {trade.ExitTime?.ToLocalTime().ToString("dd/MM/yy", Pt)})")
-                                }
-                            </td>
-                            <td style="text-align:right" class="@((trade.NetPnl ?? 0) >= 0 ? "mud-success-text" : "mud-error-text")">
-                                @(trade.NetPnl is { } pnl ? Money(pnl) : "-")@(trade.NetR is { } r ? $" ({r.ToString("+0.00;-0.00", Pt)} R)" : string.Empty)
-                            </td>
-                            <td style="min-width:240px"><MudText Typo="Typo.caption">@trade.Reason</MudText></td>
-                        </tr>
-                    }
-                </tbody>
-            </MudSimpleTable>
+        <div class="arena-trades">
+            @foreach (ArenaTradeView trade in trades)
+            {
+                string entry = trade.EntryTime is { } entered ? $"{entered.ToLocalTime().ToString("dd/MM/yy", Pt)} a {Price(trade.Entry)}" : "À espera da abertura";
+                string exit = open
+                    ? (trade.StopLoss is null ? string.Empty : $" · stop {Price(trade.StopLoss)}") + (trade.TakeProfit is null ? string.Empty : $" · alvo {Price(trade.TakeProfit)}")
+                    : $" → {trade.ExitTime?.ToLocalTime().ToString("dd/MM/yy", Pt)} a {Price(trade.Exit)} ({trade.ExitReason})";
+                <div class="arena-trade">
+                    <div class="d-flex align-center gap-2">
+                        <strong>@trade.Symbol</strong>
+                        <span class="arena-tag @(trade.Direction == TradeDirection.Buy ? "buy" : "sell")">@(trade.Direction == TradeDirection.Buy ? "Compra" : "Venda")</span>
+                        <span style="flex:1"></span>
+                        <span class="@(trade.NetPnl is null ? "symbol-name" : trade.NetPnl >= 0 ? "mud-success-text" : "mud-error-text")" style="font-weight:600;white-space:nowrap">
+                            @(trade.NetPnl is { } pnl ? Money(pnl) : "-")@(trade.NetR is { } r ? $" · {r.ToString("+0.00;-0.00", Pt)} R" : string.Empty)
+                        </span>
+                    </div>
+                    <div class="arena-sub">@entry@exit</div>
+                    <div class="arena-reason">@trade.Reason</div>
+                </div>
+            }
         </div>
+    };
+
+    private static string KindLabel(ArenaBotKind kind) => kind switch
+    {
+        ArenaBotKind.BuyAndHold => "Referência",
+        ArenaBotKind.Random => "Controlo",
+        ArenaBotKind.Setup => "Regra técnica",
+        ArenaBotKind.Momentum => "Regra de tendência",
+        ArenaBotKind.ModelFollower => "Modelo da Predição",
+        _ => "Modelo local"
     };
 
     private static string Money(double value) => value.ToString("#,##0", Pt) + " €";
 
     private static string Price(double? value) => value is { } v ? v.ToString(v >= 100 ? "0.00" : "0.####", Pt) : "-";
-
-    private static string AverageR(PerformanceGroup stats) => stats.AverageR is { } mean
-        ? stats.CiLow is { } low && stats.CiHigh is { } high
-            ? $"{mean.ToString("+0.00;-0.00", Pt)} ({low.ToString("+0.00;-0.00", Pt)} a {high.ToString("+0.00;-0.00", Pt)})"
-            : mean.ToString("+0.00;-0.00", Pt)
-        : "-";
 
     private static string VerdictLabel(string verdict) => verdict switch
     {

@@ -9,6 +9,9 @@ namespace Trader.Infrastructure.Arena;
 
 public sealed class OllamaArenaModel(HttpClient httpClient, IOptions<SummaryOptions> options, ILogger<OllamaArenaModel> logger) : IArenaLlm
 {
+    // Small context, few CPU threads and a quick unload keep the PC usable while the arena runs.
+    private static readonly int Threads = Math.Clamp(Environment.ProcessorCount / 4, 2, 6);
+
     private readonly SummaryOptions _options = options.Value;
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(_options.OllamaModel);
@@ -37,8 +40,8 @@ public sealed class OllamaArenaModel(HttpClient httpClient, IOptions<SummaryOpti
                     stream = false,
                     think = false,
                     format = "json",
-                    keep_alive = "5m",
-                    options = new { temperature = 0.2, num_ctx = 8192, num_predict = 700 }
+                    keep_alive = "30s",
+                    options = new { temperature = 0.2, num_ctx = 4096, num_predict = 700, num_thread = Threads }
                 },
                 cancellationToken);
             response.EnsureSuccessStatusCode();

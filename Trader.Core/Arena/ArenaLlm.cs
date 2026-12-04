@@ -59,8 +59,8 @@ public sealed record ArenaLlmTrade(string Symbol, TradeDirection Direction, doub
 
 public static class ArenaLlm
 {
-    public const int MaxFilterCalls = 8;
-    public const int FreeShortlist = 15;
+    public const int MaxFilterCalls = 5;
+    public const int FreeShortlist = 10;
     public const double MinStopAtr = 1;
     public const double MaxStopAtr = 4;
     public const double MinTargetAtr = 1;

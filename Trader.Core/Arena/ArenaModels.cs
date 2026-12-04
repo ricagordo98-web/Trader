@@ -80,7 +80,7 @@ public static class ArenaBots
         new(Momentum, "Momentum 12-1", "No início de cada mês segue a direção do retorno dos últimos 12 meses (sem o último). Stop largo a 3 ATR, sem alvo, sai ao fim de 21 dias.", ArenaBotKind.Momentum, StopAtr: 3, TargetAtr: null, MaxBars: 21),
         new(Model, "Segue o modelo", "Faz as sugestões swing da Predição, com o stop e o alvo que o modelo propõe.", ArenaBotKind.ModelFollower),
         new(LlmFilter, "LLM filtro", "Recebe os sinais dos robôs de regras e o modelo local decide se aceita cada um, com justificação.", ArenaBotKind.LlmFilter),
-        new(LlmFree, "LLM livre", "Uma vez por dia o modelo local vê os 15 ativos que mais se mexeram e escolhe ele próprio as trades, o stop e o alvo.", ArenaBotKind.LlmFree)
+        new(LlmFree, "LLM livre", "Uma vez por dia o modelo local vê os 10 ativos que mais se mexeram e escolhe ele próprio as trades, o stop e o alvo.", ArenaBotKind.LlmFree)
     ];
 
     public static ArenaBot? Find(string key) => All.FirstOrDefault(b => b.Key == key);
