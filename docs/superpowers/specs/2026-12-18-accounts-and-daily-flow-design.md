@@ -45,7 +45,7 @@ No new grader: the badge maps the existing `ModelReliabilityReport.Verdict` (cos
 ### 3. Navigation and Hoje
 
 - `/` becomes **Hoje** (the current Session page, extended). `/session` stays as an alias. News moves to `/news`.
-- Hoje adds, at the top: one card per active account (balance, today's P&L vs daily limit, open trades) and the system status line (can trade or blockers, from `/api/system/status`). The rest of Session stays.
+- Hoje adds, at the top: one card per active account (balance, today's realised P&L, open trades) and the system status line (can trade or blockers, from `/api/system/status`). The rest of Session stays.
 - Menu:
   - Hoje
   - Operar: Ideias (`/prediction`), Análise de trade, Carteira, Contas, O meu sistema

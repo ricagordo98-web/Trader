@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Trader.Core.Abstractions;
+using Trader.Core.Accounts;
 using Trader.Core.Calendar;
 using Trader.Core.Journal;
 using Trader.Core.Models;
@@ -334,6 +335,13 @@ public sealed class TradingSystemService(
         if (justification.Length > 1000 || request.DossierJson is { Length: > MaxDossierLength })
         {
             return new SystemTradeResult(null, check, ["A justificação ou o dossiê são demasiado grandes."]);
+        }
+
+        if (trade.AccountId is { } accountId
+            && await dbContext.TradingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId && a.UserId == userId, cancellationToken) is { } account
+            && !AccountRules.IsAllowed(account, check.Phase))
+        {
+            return new SystemTradeResult(null, check, [account.Archived ? "A conta indicada está arquivada." : AccountRules.PaperPhaseError]);
         }
 
         OpenTradeRequest toOpen = check.Phase == SystemPhase.Paper ? trade with { Platform = "Papel" } : trade;

@@ -1,3 +1,4 @@
+using Trader.Core.Accounts;
 using Trader.Core.Arena;
 using Trader.Core.Alerts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -23,6 +24,7 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<PaperTrade> PaperTrades => Set<PaperTrade>();
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
     public DbSet<JournalTrade> JournalTrades => Set<JournalTrade>();
+    public DbSet<TradingAccount> TradingAccounts => Set<TradingAccount>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<ProjectionRecord> ProjectionRecords => Set<ProjectionRecord>();
@@ -131,6 +133,18 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(t => t.EntryTime).HasConversion(utcTicks);
             entity.Property(t => t.ExitTime).HasConversion(utcTicks);
+            entity.HasIndex(t => t.AccountId);
+        });
+
+        modelBuilder.Entity<TradingAccount>(entity =>
+        {
+            entity.HasIndex(a => a.UserId);
+            entity.Property(a => a.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(a => a.Name).HasMaxLength(TradingAccountValidator.MaxNameLength).IsRequired();
+            entity.Property(a => a.Platform).HasMaxLength(TradingAccountValidator.MaxPlatformLength).IsRequired();
+            entity.Property(a => a.Purpose).HasConversion<string>().HasMaxLength(16);
+            entity.Property(a => a.Currency).HasMaxLength(8).IsRequired();
+            entity.Property(a => a.CreatedAt).HasConversion(utcTicks);
         });
 
         modelBuilder.Entity<TradingPlan>(entity =>
