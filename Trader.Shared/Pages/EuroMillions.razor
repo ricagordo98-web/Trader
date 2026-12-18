@@ -49,7 +49,7 @@
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
                 <MudText Typo="Typo.subtitle1" Class="mb-1">Adicionar resultados</MudText>
                 <MudText Typo="Typo.caption" Class="symbol-name d-block mb-2">
-                    Cola o histórico (por exemplo, o ficheiro de resultados que a lotaria oficial disponibiliza) ou linhas como <code>2026-12-16, 5, 12, 23, 34, 45, 3, 9</code>: data, 5 números e 2 estrelas. Só aceito dias de sorteio e estrelas válidas para a data.
+                    Cola uma linha por sorteio, como <code>2026-12-16, 5, 12, 23, 34, 45, 3, 9</code>: data, 5 números e 2 estrelas (aceito também datas como 16/12/2026 ou 16-Dec-2026). Só aceito dias de sorteio e estrelas válidas para a data; as linhas rejeitadas aparecem com o motivo.
                 </MudText>
                 <MudTextField T="string" @bind-Value="_importText" Lines="5" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="Cola aqui os resultados" Class="mb-2" />
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_busy || string.IsNullOrWhiteSpace(_importText))" OnClick="ImportAsync">Importar</MudButton>

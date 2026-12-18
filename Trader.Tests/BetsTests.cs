@@ -203,6 +203,15 @@ public class BetCalculatorTests
     }
 
     [Fact]
+    public void CanPlace_LossLimitCountsPendingBetsAsPossibleLosses()
+    {
+        List<Bet> bets = [B(BetStatus.Pending, 20)];
+
+        BetGuard.CanPlace(bets, new BetLimits(30, 0), 15, Now, TimeZoneInfo.Utc).Should().NotBeNull();
+        BetGuard.CanPlace(bets, new BetLimits(30, 0), 10, Now, TimeZoneInfo.Utc).Should().BeNull();
+    }
+
+    [Fact]
     public void Warnings_AskForLimitsAndWarnAboutALosingStreak()
     {
         List<Bet> bets = [B(BetStatus.Lost, 1, daysAgo: 3), B(BetStatus.Lost, 1, daysAgo: 2), B(BetStatus.Lost, 1, daysAgo: 1)];
@@ -260,6 +269,10 @@ public class BetsIntegrationTests
         (await other.GetFromJsonAsync<BetsOverview>("/api/bets"))!.Bets.Should().BeEmpty();
         (await other.PostAsJsonAsync($"/api/bets/{first.Id}/settle", new SettleBetRequest(BetStatus.Lost, null))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await other.DeleteAsync($"/api/bets/{first.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await owner.DeleteAsync($"/api/bets/{first.Id}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        BetDto pending = (await (await owner.PostAsJsonAsync("/api/bets", new SaveBetRequest(null, BetKind.Other, "Engano", null, 2, null))).Content.ReadFromJsonAsync<BetDto>())!;
+        (await owner.DeleteAsync($"/api/bets/{pending.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]

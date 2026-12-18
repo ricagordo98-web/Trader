@@ -63,6 +63,13 @@ public sealed record BetSummary(
     int LosingStreak,
     IReadOnlyList<KindSummary> ByKind);
 
+public enum BetDeleteResult
+{
+    Deleted,
+    NotFound,
+    NotAllowed
+}
+
 public sealed record BetsOverview(IReadOnlyList<BetDto> Bets, BetSummary Summary, BetLimits Limits, IReadOnlyList<string> Warnings, string? BlockedReason);
 
 public static class BetCalculator
@@ -99,6 +106,9 @@ public static class BetCalculator
 
     public static double MonthStaked(IEnumerable<Bet> bets, DateTimeOffset now, TimeZoneInfo zone) =>
         bets.Where(b => b.Status != BetStatus.Void && SameMonth(b.PlacedAt, now, zone)).Sum(b => b.Stake);
+
+    public static double MonthPendingStaked(IEnumerable<Bet> bets, DateTimeOffset now, TimeZoneInfo zone) =>
+        bets.Where(b => b.Status == BetStatus.Pending && SameMonth(b.PlacedAt, now, zone)).Sum(b => b.Stake);
 
     public static double MonthNet(IEnumerable<Bet> bets, DateTimeOffset now, TimeZoneInfo zone) =>
         bets.Where(b => SameMonth(b.PlacedAt, now, zone)).Sum(b => Net(b) ?? 0);
@@ -139,13 +149,16 @@ public static class BetGuard
             return $"Com esta aposta passavas o teu limite de {limits.MonthlyStakeLimit:0.##} apostados este mês.";
         }
 
-        if (limits.MonthlyLossLimit > 0 && BetCalculator.MonthNet(bets, now, zone) <= -limits.MonthlyLossLimit + 1e-9)
+        if (limits.MonthlyLossLimit > 0 && WorstCase(bets, stake, now, zone) < -limits.MonthlyLossLimit - 1e-9)
         {
-            return $"Já atingiste o teu limite de perdas deste mês ({limits.MonthlyLossLimit:0.##}). Hoje não apostes mais.";
+            return $"No pior caso (perderes também as apostas por resolver e esta) passavas o teu limite de perdas deste mês ({limits.MonthlyLossLimit:0.##}). Não apostes mais este mês.";
         }
 
         return null;
     }
+
+    public static double WorstCase(IReadOnlyList<Bet> bets, double stake, DateTimeOffset now, TimeZoneInfo zone) =>
+        BetCalculator.MonthNet(bets, now, zone) - BetCalculator.MonthPendingStaked(bets, now, zone) - stake;
 
     public static IReadOnlyList<string> Warnings(IReadOnlyList<Bet> bets, BetLimits limits, DateTimeOffset now, TimeZoneInfo zone)
     {

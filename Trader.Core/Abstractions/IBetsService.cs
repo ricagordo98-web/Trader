@@ -10,7 +10,7 @@ public interface IBetsService
 
     Task<JournalResult<BetDto>> SettleAsync(string userId, long id, SettleBetRequest request, CancellationToken cancellationToken);
 
-    Task<bool> DeleteAsync(string userId, long id, CancellationToken cancellationToken);
+    Task<BetDeleteResult> DeleteAsync(string userId, long id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<string>> SaveLimitsAsync(string userId, BetLimits limits, CancellationToken cancellationToken);
 }

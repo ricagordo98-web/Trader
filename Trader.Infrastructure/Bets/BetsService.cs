@@ -24,7 +24,7 @@ public sealed class BetsService(TraderDbContext dbContext, TimeProvider timeProv
             BetCalculator.Summarize(bets, now, zone),
             limits,
             BetGuard.Warnings(bets, limits, now, zone),
-            BetGuard.CanPlace(bets, limits, 0, now, zone));
+            BetGuard.CanPlace(bets, limits, 0.01, now, zone));
     }
 
     public async Task<JournalResult<BetDto>> PlaceAsync(string userId, SaveBetRequest request, CancellationToken cancellationToken)
@@ -83,8 +83,23 @@ public sealed class BetsService(TraderDbContext dbContext, TimeProvider timeProv
         return JournalResult<BetDto>.Ok(BetCalculator.ToDto(bet));
     }
 
-    public async Task<bool> DeleteAsync(string userId, long id, CancellationToken cancellationToken) =>
-        await dbContext.Bets.Where(b => b.Id == id && b.UserId == userId).ExecuteDeleteAsync(cancellationToken) > 0;
+    public async Task<BetDeleteResult> DeleteAsync(string userId, long id, CancellationToken cancellationToken)
+    {
+        BetStatus? status = await dbContext.Bets.AsNoTracking().Where(b => b.Id == id && b.UserId == userId).Select(b => (BetStatus?)b.Status).FirstOrDefaultAsync(cancellationToken);
+
+        if (status is null)
+        {
+            return BetDeleteResult.NotFound;
+        }
+
+        if (status != BetStatus.Pending)
+        {
+            return BetDeleteResult.NotAllowed;
+        }
+
+        await dbContext.Bets.Where(b => b.Id == id && b.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        return BetDeleteResult.Deleted;
+    }
 
     public async Task<IReadOnlyList<string>> SaveLimitsAsync(string userId, BetLimits limits, CancellationToken cancellationToken)
     {

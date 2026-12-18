@@ -22,7 +22,12 @@ public static class BetsEndpoints
             ToResult(await service.SettleAsync(UserId(user), id, request, cancellationToken)));
 
         bets.MapDelete("/{id:long}", async (long id, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
-            await service.DeleteAsync(UserId(user), id, cancellationToken) ? Results.NoContent() : Results.NotFound());
+            await service.DeleteAsync(UserId(user), id, cancellationToken) switch
+            {
+                BetDeleteResult.Deleted => Results.NoContent(),
+                BetDeleteResult.NotAllowed => Results.Problem(title: "Só podes apagar apostas por resolver (para corrigir um engano). As resolvidas ficam no registo.", statusCode: StatusCodes.Status400BadRequest),
+                _ => Results.NotFound()
+            });
 
         bets.MapPut("/limits", async (BetLimits limits, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
         {
