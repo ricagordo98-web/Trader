@@ -68,6 +68,14 @@ public static class BetsEndpoints
                 _ => Results.NotFound()
             });
 
+        RouteGroupBuilder odds = app.MapGroup("/api/odds").RequireAuthorization();
+
+        odds.MapGet("/", async (IOddsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(false, cancellationToken)));
+
+        odds.MapPost("/refresh", async (IOddsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(true, cancellationToken)));
+
         RouteGroupBuilder draws = app.MapGroup("/api/euromillions").RequireAuthorization();
 
         draws.MapGet("/draws", async (IEuroMillionsService service, CancellationToken cancellationToken) =>

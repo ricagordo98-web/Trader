@@ -1,0 +1,63 @@
+@using System.Globalization
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@Match.Home - @Match.Away</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.caption" Class="symbol-name d-block mb-3">
+            Escreve as odds de outro operador para o resultado final no tempo regulamentar (1 · X · 2) deste jogo. Compara com o @Match.Source e mostra onde o preço é melhor.
+        </MudText>
+
+        <div class="d-flex gap-2 mb-3">
+            <MudNumericField T="double" @bind-Value="_home" Label="@($"1 · {Match.Home}")" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            <MudNumericField T="double" @bind-Value="_draw" Label="X · Empate" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            <MudNumericField T="double" @bind-Value="_away" Label="@($"2 · {Match.Away}")" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+        </div>
+
+        @if (_home > 1 && _draw > 1 && _away > 1)
+        {
+            OddsComparison comparison = OddsComparer.Compare(Match, _home, _draw, _away);
+
+            @if (comparison.Warning is { } warning)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@warning</MudAlert>
+            }
+
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead><tr><th>Resultado</th><th style="text-align:right">@Match.Source</th><th style="text-align:right">Outro</th><th style="text-align:right">Diferença</th></tr></thead>
+                <tbody>
+                    @foreach (OddsLeg leg in comparison.Legs)
+                    {
+                        <tr>
+                            <td>@leg.Outcome</td>
+                            <td style="text-align:right" class="@(leg.OtherIsBetter ? string.Empty : "fz-gain")">@leg.Reference.ToString("0.00", Pt)</td>
+                            <td style="text-align:right" class="@(leg.OtherIsBetter ? "fz-gain" : string.Empty)">@leg.Other.ToString("0.00", Pt)</td>
+                            <td style="text-align:right">@((leg.DifferencePercent * 100).ToString("+0.0;-0.0;0.0", Pt))%</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption" Class="symbol-name d-block mt-3">
+                Margem da casa: @Match.Source @((comparison.ReferenceMargin * 100).ToString("0.0", Pt))% · outro operador @((comparison.OtherMargin * 100).ToString("0.0", Pt))%. A odd mais alta de cada linha está a verde.
+            </MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Fechar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private double _home;
+    private double _draw;
+    private double _away;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public OddsMatchDto Match { get; set; } = default!;
+
+    private void Close() => MudDialog.Close();
+}

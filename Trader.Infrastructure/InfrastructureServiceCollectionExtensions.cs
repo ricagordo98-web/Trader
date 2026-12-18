@@ -91,6 +91,13 @@ public static class InfrastructureServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
         });
+        services.AddHttpClient<IBetclicPage, BetclicPageClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.betclic.pt/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddScoped<IOddsService, OddsService>();
         services.AddOptions<EuroMillionsSyncOptions>();
         services.AddScoped<EuroMillionsSyncService>();
         services.AddHostedService<EuroMillionsSyncWorker>();
