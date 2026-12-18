@@ -13,7 +13,8 @@ public enum AlertKind
     DailySummary,
     Radar,
     Halt,
-    Rule
+    Rule,
+    BetReminder
 }
 
 public sealed class Alert

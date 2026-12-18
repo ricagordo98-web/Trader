@@ -153,3 +153,30 @@ public static class BetBreakdownCalculator
         .ThenBy(r => r.Net)
         .ToList();
 }
+
+public static class BetReminders
+{
+    public static readonly TimeSpan After = TimeSpan.FromHours(48);
+    public const string Symbol = "APOSTAS";
+
+    public static string TitleFor(Bet bet) => $"Aposta por resolver #{bet.Id}";
+
+    public static IReadOnlyList<Alerts.Alert> Due(string userId, IEnumerable<Bet> bets, ISet<string> alreadySent, DateTimeOffset now) => bets
+        .Where(b => b.Status == BetStatus.Pending && now - b.PlacedAt >= After && !alreadySent.Contains(TitleFor(b)))
+        .Select(b =>
+        {
+            string text = b.Description.Length > 60 ? b.Description[..60] + "…" : b.Description;
+            int days = (int)(now - b.PlacedAt).TotalDays;
+
+            return new Alerts.Alert
+            {
+                UserId = userId,
+                Kind = Alerts.AlertKind.BetReminder,
+                Symbol = Symbol,
+                Title = TitleFor(b),
+                Message = $"«{text}» está por resolver há {days} dias. Resolve-a para o registo e os limites ficarem certos.",
+                CreatedAt = now
+            };
+        })
+        .ToList();
+}

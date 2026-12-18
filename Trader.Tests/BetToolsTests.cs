@@ -328,3 +328,36 @@ public class BetBreakdownTests
     public void OddsBand_UsesTheDocumentedBoundaries(double? odds, string expected) =>
         BetBreakdownCalculator.OddsBand(odds).Should().Be(expected);
 }
+
+public class BetReminderTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+
+    private static Bet B(long id, BetStatus status, int hoursAgo, string description = "Jogo") => new() { Id = id, Status = status, PlacedAt = Now.AddHours(-hoursAgo), Description = description, Stake = 5 };
+
+    [Fact]
+    public void Due_OnlyPendingBetsOlderThanTwoDays_AndOnlyOncePerBet()
+    {
+        List<Bet> bets = [B(1, BetStatus.Pending, 49), B(2, BetStatus.Pending, 47), B(3, BetStatus.Won, 100), B(4, BetStatus.Pending, 100)];
+
+        IReadOnlyList<Trader.Core.Alerts.Alert> due = BetReminders.Due("u", bets, new HashSet<string> { "Aposta por resolver #4" }, Now);
+
+        due.Should().ContainSingle();
+        due[0].Title.Should().Be("Aposta por resolver #1");
+        due[0].Kind.Should().Be(Trader.Core.Alerts.AlertKind.BetReminder);
+        due[0].UserId.Should().Be("u");
+        due[0].Message.Should().Contain("2 dias");
+    }
+
+    [Fact]
+    public void Due_TruncatesLongDescriptionsToFitTheAlertColumn()
+    {
+        IReadOnlyList<Trader.Core.Alerts.Alert> due = BetReminders.Due("u", [B(9, BetStatus.Pending, 72, new string('x', 200))], new HashSet<string>(), Now);
+
+        due[0].Message.Length.Should().BeLessThan(256);
+    }
+
+    [Fact]
+    public void BetReminders_AreTreatedAsTheUsersOwnAlerts() =>
+        Trader.Core.Alerts.NtfyRouting.IsOwn(Trader.Core.Alerts.AlertKind.BetReminder).Should().BeTrue();
+}

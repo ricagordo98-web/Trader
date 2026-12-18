@@ -101,6 +101,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddOptions<EuroMillionsSyncOptions>();
         services.AddScoped<EuroMillionsSyncService>();
         services.AddHostedService<EuroMillionsSyncWorker>();
+        services.AddHostedService<BetReminderWorker>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();

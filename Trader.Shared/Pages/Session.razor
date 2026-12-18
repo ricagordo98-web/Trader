@@ -51,10 +51,16 @@
     @if (_accounts.Count > 0)
     {
         <div class="fz-tiles">
+            @if (_netWorth is { } worth)
+            {
+                <StatTile Index="0" Label="Património" Value="@($"{worth.Total.ToString("N2", Pt)} {worth.Currency}")" Tone="@(worth.BettingShare > NetWorthCalculator.BettingShareWarning ? StatTone.Warning : StatTone.Accent)"
+                          Sub="@WorthText(worth)" />
+            }
+
             @for (int i = 0; i < _accounts.Count; i++)
             {
                 TradingAccountDto account = _accounts[i];
-                <StatTile Index="i" Label="@($"{account.Name} · {AccountPurposes.Label(account.Purpose)}")" Value="@($"{account.Summary.Balance.ToString("N2", Pt)} {account.Currency}")"
+                <StatTile Index="@(i + 1)" Label="@($"{account.Name} · {AccountPurposes.Label(account.Purpose)}")" Value="@($"{account.Summary.Balance.ToString("N2", Pt)} {account.Currency}")"
                           Tone="@(account.Summary.TodayPnl == 0 ? StatTone.Neutral : StatTile.ToneOf(account.Summary.TodayPnl))"
                           Sub="@($"Hoje {account.Summary.TodayPnl.ToString("+#,##0.00;-#,##0.00;0.00", Pt)} · {account.Summary.OpenTrades} abertas · {(account.IsDemo ? "demo" : "real")}")" />
             }
@@ -257,6 +263,7 @@
     private Dictionary<string, CompanyProfile> _profiles = [];
     private IReadOnlyList<InstrumentQuote> _quotes = [];
     private IReadOnlyList<TradingAccountDto> _accounts = [];
+    private NetWorthSummary? _netWorth;
     private bool _accountsLoaded;
     private SystemStatus? _system;
     private ModelReliabilityReport? _swingEvidence;
@@ -307,6 +314,7 @@
             _riskWarning = (await Api.GetDailyRiskAsync(_cts.Token))?.Message;
             _accounts = await Api.GetTradingAccountsAsync(false, _cts.Token);
             _accountsLoaded = true;
+            double betting = Math.Max(0, (await Api.GetBetsAsync(_cts.Token)).Cash.EstimatedBalance);
             _system = await Api.GetSystemStatusAsync(_cts.Token);
 
             if (DateTimeOffset.UtcNow - _evidenceLoadedAt > TimeSpan.FromMinutes(30))
@@ -317,6 +325,7 @@
             }
             _quotes = await Api.GetInstrumentsAsync(_cts.Token, native: true);
             _prices = _quotes.ToDictionary(q => q.Symbol, q => q.Price);
+            _netWorth = NetWorthCalculator.Calculate(_accounts, _trades, _prices, betting);
 
             CalendarFeed calendar = await Api.GetCalendarAsync(2, _cts.Token);
             _upcoming = CalendarTimes.Upcoming(calendar.Events, DateTimeOffset.UtcNow, TimeSpan.FromHours(24)).Take(8).ToList();
@@ -340,6 +349,13 @@
         InstrumentQuote quote = _quotes.FirstOrDefault(q => q.Symbol == symbol) ?? new InstrumentQuote(symbol, name, AssetClass.Stock, "USD", null, null, null, []);
         DialogParameters<ChartDialog> parameters = new() { { x => x.Quote, quote } };
         return DialogService.ShowAsync<ChartDialog>(symbol, parameters, new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true });
+    }
+
+    private static string WorthText(NetWorthSummary worth)
+    {
+        string parts = string.Join(" · ", worth.Items.Where(i => worth.Total > 0).Select(i => $"{i.Label} {(i.Value / worth.Total).ToString("P0", Pt)}"));
+        string warning = worth.BettingShare > NetWorthCalculator.BettingShareWarning ? " · atenção: as apostas pesam mais de 10%" : string.Empty;
+        return parts + warning + (worth.SkippedAccounts > 0 ? $" · {worth.SkippedAccounts} conta(s) noutra moeda não contadas" : string.Empty);
     }
 
     private static string Today()

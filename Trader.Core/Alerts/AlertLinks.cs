@@ -14,6 +14,7 @@ public static class AlertLinks
         AlertKind.Radar => alert.Symbol == GroupedRadar ? "/prediction?tab=radar" : ChartLink(alert.Symbol),
         AlertKind.Halt or AlertKind.Rule => ChartLink(alert.Symbol),
         AlertKind.Calendar => "/calendar",
+        AlertKind.BetReminder => "/bets",
         AlertKind.DailySummary => "/news",
         _ => "/"
     };

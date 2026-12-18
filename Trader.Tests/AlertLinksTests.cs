@@ -36,6 +36,7 @@ public class AlertLinksTests
     [InlineData(AlertKind.Radar, "RADAR", "/prediction?tab=radar")]
     [InlineData(AlertKind.Calendar, "MACRO", "/calendar")]
     [InlineData(AlertKind.DailySummary, "", "/news")]
+    [InlineData(AlertKind.BetReminder, "APOSTAS", "/bets")]
     public void For_OtherAlerts_GoToTheRightPlace(AlertKind kind, string symbol, string expected) =>
         AlertLinks.For(Alert(kind, symbol)).Should().Be(expected);
 
