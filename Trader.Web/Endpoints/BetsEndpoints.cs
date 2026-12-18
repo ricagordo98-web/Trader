@@ -32,12 +32,41 @@ public static class BetsEndpoints
 
         bets.MapPut("/limits", async (BetLimits limits, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
         {
-            IReadOnlyList<string> errors = await service.SaveLimitsAsync(UserId(user), limits, cancellationToken);
+            LimitsSaveResult result = await service.SaveLimitsAsync(UserId(user), limits, cancellationToken);
+
+            return result.Errors.Count == 0
+                ? Results.Ok(result)
+                : Results.Problem(title: string.Join(" ", result.Errors), statusCode: StatusCodes.Status400BadRequest);
+        });
+
+        bets.MapPost("/pause", async (PauseRequest request, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+        {
+            IReadOnlyList<string> errors = await service.PauseAsync(UserId(user), request.Until, cancellationToken);
 
             return errors.Count == 0
                 ? Results.NoContent()
                 : Results.Problem(title: string.Join(" ", errors), statusCode: StatusCodes.Status400BadRequest);
         });
+
+        bets.MapPost("/{id:long}/closing", async (long id, ClosingOddsRequest request, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            ToResult(await service.SetClosingOddsAsync(UserId(user), id, request, cancellationToken)));
+
+        bets.MapPost("/transfers", async (SaveTransferRequest request, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+        {
+            JournalResult<TransferDto> result = await service.AddTransferAsync(UserId(user), request, cancellationToken);
+
+            return result.Value is { } transfer && result.Errors.Count == 0
+                ? Results.Ok(transfer)
+                : Results.Problem(title: string.Join(" ", result.Errors), statusCode: StatusCodes.Status400BadRequest);
+        });
+
+        bets.MapDelete("/transfers/{id:long}", async (long id, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            await service.DeleteTransferAsync(UserId(user), id, cancellationToken) switch
+            {
+                BetDeleteResult.Deleted => Results.NoContent(),
+                BetDeleteResult.NotAllowed => Results.Problem(title: "Só podes apagar um movimento nas primeiras 24 horas (para corrigir um engano).", statusCode: StatusCodes.Status400BadRequest),
+                _ => Results.NotFound()
+            });
 
         RouteGroupBuilder draws = app.MapGroup("/api/euromillions").RequireAuthorization();
 

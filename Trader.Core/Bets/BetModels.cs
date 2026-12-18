@@ -25,6 +25,7 @@ public sealed class Bet
     public string Platform { get; set; } = string.Empty;
     public double Stake { get; set; }
     public double? Odds { get; set; }
+    public double? ClosingOdds { get; set; }
     public BetStatus Status { get; set; }
     public double Returned { get; set; }
     public DateTimeOffset? SettledAt { get; set; }
@@ -34,7 +35,63 @@ public sealed record SaveBetRequest(DateTimeOffset? PlacedAt, BetKind Kind, stri
 
 public sealed record SettleBetRequest(BetStatus Status, double? Returned);
 
+public sealed record ClosingOddsRequest(double ClosingOdds);
+
 public sealed record BetLimits(double MonthlyLossLimit, double MonthlyStakeLimit);
+
+public sealed record BetLimitsState(
+    double MonthlyLossLimit = 0,
+    double MonthlyStakeLimit = 0,
+    double? PendingLossLimit = null,
+    double? PendingStakeLimit = null,
+    DateTimeOffset? PendingEffectiveAt = null,
+    DateTimeOffset? PausedUntil = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public BetLimits Effective => new(MonthlyLossLimit, MonthlyStakeLimit);
+}
+
+public enum TransferDirection
+{
+    Deposit,
+    Withdrawal
+}
+
+public sealed class BetTransfer
+{
+    public long Id { get; set; }
+    public string UserId { get; set; } = string.Empty;
+    public DateTimeOffset Date { get; set; }
+    public string Platform { get; set; } = string.Empty;
+    public TransferDirection Direction { get; set; }
+    public double Amount { get; set; }
+    public string Note { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed record SaveTransferRequest(DateTimeOffset? Date, string Platform, TransferDirection Direction, double Amount, string? Note);
+
+public sealed record TransferDto(long Id, DateTimeOffset Date, string Platform, TransferDirection Direction, double Amount, string Note, bool CanDelete);
+
+public sealed record PlatformCash(string Platform, double Deposited, double Withdrawn, double NetCash);
+
+public sealed record CashSummary(double Deposited, double Withdrawn, double NetCash, IReadOnlyList<PlatformCash> ByPlatform, double EstimatedBalance);
+
+public sealed record PauseRequest(DateTimeOffset Until);
+
+public sealed record LimitsSaveResult(IReadOnlyList<string> Errors, bool Delayed, DateTimeOffset? EffectiveAt);
+
+public sealed record BetTrackRecord(
+    int Settled,
+    double? Roi,
+    double? RoiLow,
+    double? RoiHigh,
+    double? AverageOdds,
+    int? BetsNeeded,
+    int ClvCount,
+    double? AverageClv,
+    double? ClvPositiveShare,
+    string Reading);
 
 public sealed record BetDto(
     long Id,
@@ -47,7 +104,8 @@ public sealed record BetDto(
     BetStatus Status,
     double Returned,
     double? Net,
-    DateTimeOffset? SettledAt);
+    DateTimeOffset? SettledAt,
+    double? ClosingOdds = null);
 
 public sealed record KindSummary(BetKind Kind, int Count, double Staked, double Net);
 
@@ -70,7 +128,15 @@ public enum BetDeleteResult
     NotAllowed
 }
 
-public sealed record BetsOverview(IReadOnlyList<BetDto> Bets, BetSummary Summary, BetLimits Limits, IReadOnlyList<string> Warnings, string? BlockedReason);
+public sealed record BetsOverview(
+    IReadOnlyList<BetDto> Bets,
+    BetSummary Summary,
+    BetLimitsState Limits,
+    IReadOnlyList<string> Warnings,
+    string? BlockedReason,
+    IReadOnlyList<TransferDto> Transfers,
+    CashSummary Cash,
+    BetTrackRecord Track);
 
 public static class BetCalculator
 {
@@ -82,7 +148,7 @@ public static class BetCalculator
         _ => null
     };
 
-    public static BetDto ToDto(Bet bet) => new(bet.Id, bet.PlacedAt, bet.Kind, bet.Description, bet.Platform, bet.Stake, bet.Odds, bet.Status, bet.Returned, Net(bet), bet.SettledAt);
+    public static BetDto ToDto(Bet bet) => new(bet.Id, bet.PlacedAt, bet.Kind, bet.Description, bet.Platform, bet.Stake, bet.Odds, bet.Status, bet.Returned, Net(bet), bet.SettledAt, bet.ClosingOdds);
 
     public static BetSummary Summarize(IReadOnlyList<Bet> bets, DateTimeOffset now, TimeZoneInfo zone)
     {
@@ -142,8 +208,17 @@ public static class BetGuard
 {
     public const int StreakWarning = 3;
 
-    public static string? CanPlace(IReadOnlyList<Bet> bets, BetLimits limits, double stake, DateTimeOffset now, TimeZoneInfo zone)
+    public static readonly TimeSpan ChasingWindow = TimeSpan.FromMinutes(60);
+    public const double EscalationFactor = 2;
+    public const int EscalationMinHistory = 5;
+
+    public static string? CanPlace(IReadOnlyList<Bet> bets, BetLimits limits, double stake, DateTimeOffset now, TimeZoneInfo zone, DateTimeOffset? pausedUntil = null)
     {
+        if (pausedUntil is { } until && until > now)
+        {
+            return $"Estás em pausa até {TimeZoneInfo.ConvertTime(until, zone):dd/MM/yyyy HH:mm}. A pausa que escolheste não se pode encurtar.";
+        }
+
         if (limits.MonthlyStakeLimit > 0 && BetCalculator.MonthStaked(bets, now, zone) + stake > limits.MonthlyStakeLimit + 1e-9)
         {
             return $"Com esta aposta passavas o teu limite de {limits.MonthlyStakeLimit:0.##} apostados este mês.";
@@ -160,9 +235,33 @@ public static class BetGuard
     public static double WorstCase(IReadOnlyList<Bet> bets, double stake, DateTimeOffset now, TimeZoneInfo zone) =>
         BetCalculator.MonthNet(bets, now, zone) - BetCalculator.MonthPendingStaked(bets, now, zone) - stake;
 
-    public static IReadOnlyList<string> Warnings(IReadOnlyList<Bet> bets, BetLimits limits, DateTimeOffset now, TimeZoneInfo zone)
+    public static IReadOnlyList<string> ChasingWarnings(IReadOnlyList<Bet> bets, DateTimeOffset now)
     {
         List<string> warnings = [];
+        Bet? lastLoss = bets.Where(b => b.Status == BetStatus.Lost && b.SettledAt is not null).OrderByDescending(b => b.SettledAt).FirstOrDefault();
+
+        if (lastLoss?.SettledAt is { } settled && now - settled <= ChasingWindow && now >= settled)
+        {
+            warnings.Add($"Perdeste uma aposta há {(int)(now - settled).TotalMinutes} min. Apostar logo a seguir para recuperar é o erro mais comum: espera, respira e só volta se for uma aposta que já tinhas planeado.");
+        }
+
+        if (lastLoss?.SettledAt is { } lossAt)
+        {
+            List<Bet> after = bets.Where(b => b.PlacedAt > lossAt).ToList();
+            List<Bet> before = bets.Where(b => b.PlacedAt <= lossAt && b.Status != BetStatus.Void).ToList();
+
+            if (before.Count >= EscalationMinHistory && after.Count > 0 && after.Max(b => b.Stake) > EscalationFactor * before.Average(b => b.Stake))
+            {
+                warnings.Add($"Depois da última perda apostaste mais do dobro do teu valor habitual ({before.Average(b => b.Stake):0.##}). Subir o valor para recuperar é como se perdem bancadas.");
+            }
+        }
+
+        return warnings;
+    }
+
+    public static IReadOnlyList<string> Warnings(IReadOnlyList<Bet> bets, BetLimits limits, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        List<string> warnings = [.. ChasingWarnings(bets, now)];
 
         if (limits.MonthlyLossLimit <= 0 && limits.MonthlyStakeLimit <= 0)
         {
@@ -223,6 +322,36 @@ public static class BetValidator
     {
         bool IsBad(double v) => !double.IsFinite(v) || v < 0 || v > 1_000_000;
         return IsBad(limits.MonthlyLossLimit) || IsBad(limits.MonthlyStakeLimit) ? ["Os limites têm de ser zero (desligado) ou positivos."] : [];
+    }
+
+    public static string? ValidateClosingOdds(double closingOdds) =>
+        double.IsFinite(closingOdds) && closingOdds > 1 && closingOdds <= 10_000 ? null : "As odds de fecho têm de ser maiores que 1.";
+
+    public static IReadOnlyList<string> ValidateTransfer(SaveTransferRequest request)
+    {
+        List<string> errors = [];
+
+        if (!double.IsFinite(request.Amount) || request.Amount <= 0 || request.Amount > 10_000_000)
+        {
+            errors.Add("O valor tem de ser positivo.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Platform) || request.Platform.Trim().Length > 64)
+        {
+            errors.Add("Indica o operador (até 64 caracteres).");
+        }
+
+        if (!Enum.IsDefined(request.Direction))
+        {
+            errors.Add("Escolhe depósito ou levantamento.");
+        }
+
+        if ((request.Note?.Length ?? 0) > 200)
+        {
+            errors.Add("Nota demasiado longa.");
+        }
+
+        return errors;
     }
 
     public static string? Settle(Bet bet, SettleBetRequest request, out double returned)

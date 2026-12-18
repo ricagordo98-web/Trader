@@ -255,7 +255,7 @@ public class BetsIntegrationTests
         HttpClient owner = await SignIn(factory, "owner@example.com");
         HttpClient other = await SignIn(factory, "other@example.com", owner);
 
-        (await owner.PutAsJsonAsync("/api/bets/limits", new BetLimits(0, 20))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.PutAsJsonAsync("/api/bets/limits", new BetLimits(0, 20))).StatusCode.Should().Be(HttpStatusCode.OK);
         BetDto first = (await (await owner.PostAsJsonAsync("/api/bets", new SaveBetRequest(null, BetKind.Sports, "Benfica ganha", "Betclic", 15, 2.0))).Content.ReadFromJsonAsync<BetDto>())!;
         (await owner.PostAsJsonAsync("/api/bets", new SaveBetRequest(null, BetKind.Sports, "Porto ganha", "Betclic", 10, 1.8))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 

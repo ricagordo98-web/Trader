@@ -27,6 +27,7 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<JournalTrade> JournalTrades => Set<JournalTrade>();
     public DbSet<TradingAccount> TradingAccounts => Set<TradingAccount>();
     public DbSet<Bet> Bets => Set<Bet>();
+    public DbSet<BetTransfer> BetTransfers => Set<BetTransfer>();
     public DbSet<EuroMillionsDraw> EuroMillionsDraws => Set<EuroMillionsDraw>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
@@ -149,6 +150,17 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.Property(b => b.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(b => b.PlacedAt).HasConversion(utcTicks);
             entity.Property(b => b.SettledAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<BetTransfer>(entity =>
+        {
+            entity.HasIndex(t => new { t.UserId, t.Date });
+            entity.Property(t => t.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(t => t.Platform).HasMaxLength(64).IsRequired();
+            entity.Property(t => t.Note).HasMaxLength(200);
+            entity.Property(t => t.Direction).HasConversion<string>().HasMaxLength(16);
+            entity.Property(t => t.Date).HasConversion(utcTicks);
+            entity.Property(t => t.CreatedAt).HasConversion(utcTicks);
         });
 
         modelBuilder.Entity<EuroMillionsDraw>(entity =>
