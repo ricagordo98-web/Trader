@@ -65,6 +65,16 @@
                         <MudToggleItem Value="@((TradeDirection?)TradeDirection.Buy)" Text="Compra" />
                         <MudToggleItem Value="@((TradeDirection?)TradeDirection.Sell)" Text="Venda" />
                     </MudToggleGroup>
+                    @if (_tradingAccounts.Count > 0 || _trades.Any(t => t.AccountId is not null))
+                    {
+                        <MudSelect T="string" @bind-Value="_accountFilter" Label="Conta" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:220px" Clearable="true">
+                            @foreach (TradingAccountDto account in _tradingAccounts)
+                            {
+                                <MudSelectItem T="string" Value="@account.Id.ToString(CultureInfo.InvariantCulture)">@account.Name</MudSelectItem>
+                            }
+                            <MudSelectItem T="string" Value="@NoAccount">Sem conta</MudSelectItem>
+                        </MudSelect>
+                    }
                     <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Pesquisar ativo" Variant="Variant.Outlined" Margin="Margin.Dense"
                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Style="max-width:220px" />
                     <MudSpacer />
@@ -103,7 +113,7 @@
                                             <MudTooltip Text="@($"Ligada à sugestão #{context.SuggestionId}")"><MudIcon Icon="@Icons.Material.Filled.Link" Size="Size.Small" /></MudTooltip>
                                         }
                                     </div>
-                                    <MudText Typo="Typo.caption" Class="symbol-name">@context.Quantity.ToString("0.####", CultureInfo.InvariantCulture) un · @context.Platform</MudText>
+                                    <MudText Typo="Typo.caption" Class="symbol-name">@context.Quantity.ToString("0.####", CultureInfo.InvariantCulture) un · @(AccountName(context) ?? context.Platform)</MudText>
                                 </MudTd>
                                 <MudTd>
                                     @context.EntryPrice.ToString("0.#####", CultureInfo.InvariantCulture)
@@ -149,6 +159,18 @@
                                     @if (Record(context.Id) is { HasDossier: true })
                                     {
                                         <MudTooltip Text="O que sabias quando entraste"><MudIconButton Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" aria-label="@($"Dossiê de {context.Symbol}")" OnClick="@(() => ShowDossierAsync(context))" /></MudTooltip>
+                                    }
+                                    @if (_tradingAccounts.Count > 0)
+                                    {
+                                        <MudMenu Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" Dense="true" AriaLabel="@($"Conta de {context.Symbol}")"
+                                                 Color="@(context.AccountId is null ? Color.Warning : Color.Default)">
+                                            <MudText Typo="Typo.caption" Class="px-4 py-1 symbol-name">Conta desta trade</MudText>
+                                            @foreach (TradingAccountDto account in _tradingAccounts)
+                                            {
+                                                <MudMenuItem OnClick="@(() => SetTradeAccountAsync(context, account.Id))">@(context.AccountId == account.Id ? "✓ " : string.Empty)@account.Name</MudMenuItem>
+                                            }
+                                            <MudMenuItem OnClick="@(() => SetTradeAccountAsync(context, null))">@(context.AccountId is null ? "✓ " : string.Empty)Sem conta</MudMenuItem>
+                                        </MudMenu>
                                     }
                                     <MudTooltip Text="Ver gráfico com entrada, stop e alvo"><MudIconButton Icon="@Icons.Material.Filled.CandlestickChart" Size="Size.Small" aria-label="@($"Gráfico {context.Symbol}")" OnClick="@(() => OpenChartAsync(context))" /></MudTooltip>
                                     <MudTooltip Text="Setup, emoção, etiquetas, notas e imagem"><MudIconButton Icon="@Icons.Material.Filled.EditNote" Size="Size.Small" aria-label="@($"Detalhes {context.Symbol}")" OnClick="@(() => EditDetailsAsync(context))" /></MudTooltip>
@@ -238,6 +260,12 @@
 
     [SupplyParameterFromQuery] public long? Trade { get; set; }
 
+    [SupplyParameterFromQuery(Name = "account")] public string? AccountQuery { get; set; }
+
+    private const string NoAccount = "none";
+    private IReadOnlyList<TradingAccountDto> _tradingAccounts = [];
+    private string? _accountFilter;
+
     private bool _focusScrolled;
     private long? _handledTrade;
 
@@ -281,6 +309,8 @@
     private IReadOnlyList<JournalTradeDto> VisibleTrades => _trades
         .Where(t => (_filter is null || t.Status == _filter)
             && (_directionFilter is null || t.Direction == _directionFilter)
+            && (string.IsNullOrEmpty(_accountFilter)
+                || (_accountFilter == NoAccount ? t.AccountId is null : t.AccountId?.ToString(CultureInfo.InvariantCulture) == _accountFilter))
             && (string.IsNullOrWhiteSpace(_search)
                 || t.Symbol.Contains(_search, StringComparison.OrdinalIgnoreCase)
                 || t.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)))
@@ -298,6 +328,13 @@
             _quotes = (await Api.GetInstrumentsAsync(_cts.Token, native: true)).ToDictionary(q => q.Symbol);
             _openSuggestions = await Api.GetSuggestionsAsync(null, true, 100, _cts.Token, native: true);
             await ReloadTradesAsync();
+            _tradingAccounts = await Api.GetTradingAccountsAsync(false, _cts.Token);
+
+            if (AccountQuery is { Length: > 0 } accountQuery)
+            {
+                _accountFilter = accountQuery;
+                _tab = 1;
+            }
 
             if (Trade is not null)
             {
@@ -322,6 +359,29 @@
         }
 
         await ConnectAsync();
+    }
+
+    private string? AccountName(JournalTradeDto trade) =>
+        trade.AccountId is { } id ? _tradingAccounts.FirstOrDefault(a => a.Id == id)?.Name : null;
+
+    private async Task SetTradeAccountAsync(JournalTradeDto trade, long? accountId)
+    {
+        try
+        {
+            string? error = await Api.SetTradeAccountAsync(trade.Id, accountId, _cts.Token);
+
+            if (error is not null)
+            {
+                Snackbar.Add(error, Severity.Error);
+                return;
+            }
+
+            await ReloadTradesAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Não foi possível mudar a conta. Verifica se o servidor está a correr.", Severity.Error);
+        }
     }
 
     private HubConnection? _hub;

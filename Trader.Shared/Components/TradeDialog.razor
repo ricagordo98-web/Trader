@@ -49,11 +49,25 @@
                 <MudNumericField T="double" @bind-Value="_fees" Label="Comissões" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudSelect T="string" @bind-Value="_platform" Label="Plataforma" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_check?.Phase == SystemPhase.Paper)">
-                    <MudSelectItem Value="@("XTB")">XTB</MudSelectItem>
-                    <MudSelectItem Value="@("Trading 212")">Trading 212</MudSelectItem>
-                    <MudSelectItem Value="@("Outra")">Outra</MudSelectItem>
-                </MudSelect>
+                @if (_accounts.Count > 0)
+                {
+                    <MudSelect T="long?" @bind-Value="_accountId" Label="Conta" Variant="Variant.Outlined" Margin="Margin.Dense"
+                               HelperText="@(_check?.Phase == SystemPhase.Paper ? "Fase de papel: só contas demo." : null)">
+                        @foreach (TradingAccountDto account in AllowedAccounts)
+                        {
+                            <MudSelectItem T="long?" Value="@((long?)account.Id)">@account.Name · @AccountPurposes.Label(account.Purpose)@(account.IsDemo ? " · demo" : string.Empty)</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudSelect T="string" @bind-Value="_platform" Label="Plataforma" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_check?.Phase == SystemPhase.Paper)"
+                               HelperText="Cria as tuas contas em Operar → Contas para separar o dinheiro por tipo de trading.">
+                        <MudSelectItem Value="@("XTB")">XTB</MudSelectItem>
+                        <MudSelectItem Value="@("Trading 212")">Trading 212</MudSelectItem>
+                        <MudSelectItem Value="@("Outra")">Outra</MudSelectItem>
+                    </MudSelect>
+                }
             </MudItem>
             <MudItem xs="12" sm="6">
                 <MudSelect T="long?" @bind-Value="_setupId" @bind-Value:after="RecheckAsync" Label="Setup do playbook" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
@@ -159,6 +173,8 @@
     private double _fxRate = 1;
     private double _fees;
     private string _platform = "XTB";
+    private IReadOnlyList<TradingAccountDto> _accounts = [];
+    private long? _accountId;
     private string _notes = string.Empty;
     private string? _emotion;
     private long? _setupId;
@@ -174,6 +190,9 @@
     [Parameter] public IReadOnlyList<string> Symbols { get; set; } = [];
 
     [Parameter] public TradeDossier? Dossier { get; set; }
+
+    private IEnumerable<TradingAccountDto> AllowedAccounts =>
+        _accounts.Where(a => _check?.Phase != SystemPhase.Paper || a.IsDemo);
 
     private bool CanSave => _check is { Blocked: false } check
         && check.ManualItems.All(_confirmed.Contains)
@@ -195,7 +214,9 @@
         try
         {
             _setups = (await Api.GetSetupsAsync()).Where(s => s.Active).ToList();
+            _accounts = await Api.GetTradingAccountsAsync();
             await RecheckAsync();
+            EnsureAllowedAccount();
         }
         catch (HttpRequestException)
         {
@@ -232,6 +253,8 @@
                 {
                     _platform = "Papel";
                 }
+
+                EnsureAllowedAccount();
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
@@ -241,6 +264,18 @@
         {
             _checking = false;
         }
+    }
+
+    private void EnsureAllowedAccount()
+    {
+        List<TradingAccountDto> allowed = AllowedAccounts.ToList();
+
+        if (_accountId is { } id && allowed.Any(a => a.Id == id))
+        {
+            return;
+        }
+
+        _accountId = (allowed.FirstOrDefault(a => a.Purpose == AccountPurpose.Swing) ?? allowed.FirstOrDefault())?.Id;
     }
 
     private async Task UseSuggestedQuantity()
@@ -271,9 +306,10 @@
         _takeProfit,
         _fxRate,
         _fees,
-        _platform,
+        _accounts.FirstOrDefault(a => a.Id == _accountId)?.Platform ?? _platform,
         _notes,
-        Prefill?.SuggestionId);
+        Prefill?.SuggestionId,
+        _accounts.Count > 0 ? _accountId : null);
 
     private async Task SaveAsync()
     {

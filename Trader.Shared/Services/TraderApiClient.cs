@@ -1,3 +1,4 @@
+using Trader.Core.Accounts;
 using System.Net.Http.Json;
 using Trader.Core.Agender;
 using Trader.Core.Analysis;
@@ -636,6 +637,35 @@ public sealed class TraderApiClient(HttpClient httpClient)
     public async Task<string?> RunArenaHistoryAsync(CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await httpClient.PostAsync("api/arena/history/run", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<IReadOnlyList<TradingAccountDto>> GetTradingAccountsAsync(bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<IReadOnlyList<TradingAccountDto>>(includeArchived ? "api/accounts?archived=true" : "api/accounts", cancellationToken) ?? [];
+
+    public async Task<string?> SaveTradingAccountAsync(long? id, SaveTradingAccountRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = id is { } existing
+            ? await httpClient.PutAsJsonAsync($"api/accounts/{existing}", request, cancellationToken)
+            : await httpClient.PostAsJsonAsync("api/accounts", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<bool> ArchiveTradingAccountAsync(long id, bool archived, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync($"api/accounts/{id}/archive?archived={archived}", null, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<string?> CreateSuggestedAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/accounts/suggested", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> SetTradeAccountAsync(long tradeId, long? accountId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync($"api/journal/trades/{tradeId}/account", new TradeAccountRequest(accountId), cancellationToken);
         return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
     }
 

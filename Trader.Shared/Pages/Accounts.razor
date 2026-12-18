@@ -1,0 +1,185 @@
+@page "/accounts"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Contas · Trader</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <div class="d-flex align-center flex-wrap gap-3 mb-1">
+        <MudText Typo="Typo.h4">Contas</MudText>
+        <MudSpacer />
+        <MudSwitch T="bool" Value="_showArchived" ValueChanged="ToggleArchivedAsync" Label="Mostrar arquivadas" Color="Color.Primary" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">Nova conta</MudButton>
+    </div>
+    <MudText Typo="Typo.body2" Class="symbol-name mb-4">
+        Uma conta por plataforma e por tipo de trading: o dinheiro do longo prazo não se mistura com o das trades. Cada trade da <MudLink Href="/journal" Typo="Typo.body2">Carteira</MudLink> fica ligada a uma conta.
+        O risco por trade e os limites de perda continuam no perfil da Carteira e no <MudLink Href="/system" Typo="Typo.body2">teu sistema</MudLink>.
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_unassigned > 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            Tens @_unassigned @(_unassigned == 1 ? "trade" : "trades") sem conta (anteriores às contas). Não as liguei sozinho porque os tamanhos não batem com as contas novas:
+            <MudLink Href="/journal?account=none" Typo="Typo.body2">escolhe a conta de cada uma na Carteira</MudLink>.
+        </MudAlert>
+    }
+
+    @if (_accounts is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="160px" />
+    }
+    else if (_accounts.Count == 0)
+    {
+        <MudPaper Elevation="0" Outlined="true" Class="pa-6">
+            <MudText Typo="Typo.h6" Class="mb-2">Ainda não tens contas</MudText>
+            <MudText Typo="Typo.body2" Class="mb-3">Sugestão para começar com ~500 €:</MudText>
+            <ul class="mb-4">
+                @foreach (SaveTradingAccountRequest suggested in AccountRules.Suggested)
+                {
+                    <li><MudText Typo="Typo.body2"><b>@suggested.Name</b> · @AccountPurposes.Label(suggested.Purpose) · @(suggested.IsDemo ? "demo" : "real") · @Money(suggested.StartingCapital, suggested.Currency)</MudText></li>
+                }
+            </ul>
+            <div class="d-flex gap-2 flex-wrap">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="CreateSuggestedAsync">Criar estas contas</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => EditAsync(null))">Criar à mão</MudButton>
+            </div>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            @foreach (TradingAccountDto account in _accounts)
+            {
+                <MudItem xs="12" sm="6" lg="4">
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-4" Style="@(account.Archived ? "opacity:.6" : null)">
+                        <div class="d-flex align-center gap-2 mb-1">
+                            <MudText Typo="Typo.h6">@account.Name</MudText>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">@AccountPurposes.Label(account.Purpose)</MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(account.IsDemo ? Color.Info : Color.Warning)" Class="ma-0">@(account.IsDemo ? "DEMO" : "REAL")</MudChip>
+                            <MudSpacer />
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@($"Editar {account.Name}")" OnClick="@(() => EditAsync(account))" />
+                            <MudIconButton Icon="@(account.Archived ? Icons.Material.Filled.Unarchive : Icons.Material.Filled.Archive)" Size="Size.Small"
+                                           aria-label="@(account.Archived ? $"Reativar {account.Name}" : $"Arquivar {account.Name}")" OnClick="@(() => ArchiveAsync(account))" />
+                        </div>
+                        <MudText Typo="Typo.caption" Class="symbol-name">@account.Platform · começou com @Money(account.StartingCapital, account.Currency)</MudText>
+                        <MudText Typo="Typo.h5" Class="mt-2">@Money(account.Summary.Balance, account.Currency)</MudText>
+                        <MudText Typo="Typo.body2" Color="@PnlColor(account.Summary.RealizedPnl)">@SignedMoney(account.Summary.RealizedPnl, account.Currency) realizado</MudText>
+                        <MudText Typo="Typo.caption" Class="symbol-name d-block mt-1">
+                            Hoje @SignedMoney(account.Summary.TodayPnl, account.Currency) · @account.Summary.OpenTrades abertas · @account.Summary.ClosedTrades fechadas
+                            @(account.Summary.AverageR is { } r ? $" · R médio {r.ToString("+0.00;-0.00;0.00", Pt)}" : string.Empty)
+                        </MudText>
+                        <MudLink Href="@($"/journal?account={account.Id}")" Typo="Typo.caption" Class="d-block mt-2">Ver trades desta conta</MudLink>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private IReadOnlyList<TradingAccountDto>? _accounts;
+    private int _unassigned;
+    private bool _showArchived;
+    private bool _busy;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _accounts = await Api.GetTradingAccountsAsync(_showArchived, _cts.Token);
+            _unassigned = (await Api.GetTradesAsync(null, _cts.Token)).Count(t => t.AccountId is null);
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar as contas. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private async Task ToggleArchivedAsync(bool value)
+    {
+        _showArchived = value;
+        await LoadAsync();
+    }
+
+    private async Task CreateSuggestedAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            string? error = await Api.CreateSuggestedAccountsAsync(_cts.Token);
+
+            if (error is not null)
+            {
+                Snackbar.Add(error, Severity.Error);
+            }
+
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível criar as contas. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task EditAsync(TradingAccountDto? account)
+    {
+        DialogParameters<TradingAccountDialog> parameters = new() { { x => x.Account, account } };
+        IDialogReference dialog = await DialogService.ShowAsync<TradingAccountDialog>(account is null ? "Nova conta" : account.Name, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+        DialogResult? result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task ArchiveAsync(TradingAccountDto account)
+    {
+        try
+        {
+            if (!await Api.ArchiveTradingAccountAsync(account.Id, !account.Archived, _cts.Token))
+            {
+                Snackbar.Add("Não foi possível mudar a conta.", Severity.Error);
+            }
+
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível mudar a conta. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private static string Money(double value, string currency) => $"{value.ToString("N2", Pt)} {currency}";
+
+    private static string SignedMoney(double value, string currency) => $"{value.ToString("+#,##0.00;-#,##0.00;0,00", Pt)} {currency}";
+
+    private static Color PnlColor(double value) => value > 0 ? Color.Success : value < 0 ? Color.Error : Color.Default;
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}
