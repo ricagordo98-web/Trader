@@ -569,6 +569,44 @@ namespace Trader.Infrastructure.Persistence.Migrations
                     b.ToTable("BetTransfers");
                 });
 
+            modelBuilder.Entity("Trader.Core.Bets.EuroDreamsDraw", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Dream")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N1")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N2")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N3")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N4")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N5")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("N6")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date")
+                        .IsUnique();
+
+                    b.ToTable("EuroDreamsDraws");
+                });
+
             modelBuilder.Entity("Trader.Core.Bets.EuroMillionsDraw", b =>
                 {
                     b.Property<long>("Id")

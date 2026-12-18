@@ -91,6 +91,14 @@ public static class InfrastructureServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
         });
+        services.AddHttpClient<IEuroDreamsArchive, EuroDreamsArchiveClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.euro-millions.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddScoped<IEuroDreamsService, EuroDreamsService>();
+        services.AddScoped<EuroDreamsSyncService>();
         services.AddHttpClient<IBetclicPage, BetclicPageClient>(client =>
         {
             client.BaseAddress = new Uri("https://www.betclic.pt/");

@@ -17,6 +17,7 @@
         <MudNavLink Href="/bets" Icon="@Icons.Material.Filled.ReceiptLong">Registo e limites</MudNavLink>
         <MudNavLink Href="/odds" Icon="@Icons.Material.Filled.CompareArrows">Comparador de odds</MudNavLink>
         <MudNavLink Href="/euromillions" Icon="@Icons.Material.Filled.Looks5">Euromilhões</MudNavLink>
+        <MudNavLink Href="/eurodreams" Icon="@Icons.Material.Filled.NightsStay">EuroDreams e Totoloto</MudNavLink>
     </MudNavGroup>
 
     <MudNavGroup Title="Mercados" Icon="@Icons.Material.Filled.CandlestickChart" Expanded="@IsOpen("markets")" ExpandedChanged="@(open => Set("markets", open))">
@@ -48,7 +49,7 @@
     private static readonly (string Key, string[] Paths)[] Groups =
     [
         ("trade", ["prediction", "analysis", "core", "journal", "accounts", "system"]),
-        ("bets", ["bets", "odds", "euromillions"]),
+        ("bets", ["bets", "odds", "euromillions", "eurodreams"]),
         ("markets", ["trading", "charts", "market", "news", "calendar", "community"]),
         ("lab", ["projection", "rotation", "arena"]),
         ("learn", ["learning", "simulator", "help"])

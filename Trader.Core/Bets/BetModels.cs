@@ -4,7 +4,9 @@ public enum BetKind
 {
     Sports,
     EuroMillions,
-    Other
+    Other,
+    EuroDreams,
+    Totoloto
 }
 
 public enum BetStatus

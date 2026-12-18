@@ -29,6 +29,7 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<Bet> Bets => Set<Bet>();
     public DbSet<BetTransfer> BetTransfers => Set<BetTransfer>();
     public DbSet<EuroMillionsDraw> EuroMillionsDraws => Set<EuroMillionsDraw>();
+    public DbSet<EuroDreamsDraw> EuroDreamsDraws => Set<EuroDreamsDraw>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<ProjectionRecord> ProjectionRecords => Set<ProjectionRecord>();
@@ -161,6 +162,11 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.Property(t => t.Direction).HasConversion<string>().HasMaxLength(16);
             entity.Property(t => t.Date).HasConversion(utcTicks);
             entity.Property(t => t.CreatedAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<EuroDreamsDraw>(entity =>
+        {
+            entity.HasIndex(d => d.Date).IsUnique();
         });
 
         modelBuilder.Entity<EuroMillionsDraw>(entity =>

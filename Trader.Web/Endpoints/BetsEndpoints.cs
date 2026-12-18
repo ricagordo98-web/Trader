@@ -76,6 +76,17 @@ public static class BetsEndpoints
         odds.MapPost("/refresh", async (IOddsService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetAsync(true, cancellationToken)));
 
+        RouteGroupBuilder dreams = app.MapGroup("/api/eurodreams").RequireAuthorization();
+
+        dreams.MapGet("/draws", async (IEuroDreamsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.ListAsync(cancellationToken)));
+
+        dreams.MapGet("/stats", async (IEuroDreamsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetStatsAsync(cancellationToken)));
+
+        dreams.MapPost("/sync", async (EuroDreamsSyncService sync, CancellationToken cancellationToken) =>
+            Results.Ok(await sync.SyncAsync(cancellationToken)));
+
         RouteGroupBuilder draws = app.MapGroup("/api/euromillions").RequireAuthorization();
 
         draws.MapGet("/draws", async (IEuroMillionsService service, CancellationToken cancellationToken) =>

@@ -49,6 +49,8 @@
                             <MudSelect T="BetKind" @bind-Value="_kind" Label="Tipo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
                                 <MudSelectItem Value="BetKind.Sports">Desporto</MudSelectItem>
                                 <MudSelectItem Value="BetKind.EuroMillions">Euromilhões</MudSelectItem>
+                                <MudSelectItem Value="BetKind.EuroDreams">EuroDreams</MudSelectItem>
+                                <MudSelectItem Value="BetKind.Totoloto">Totoloto</MudSelectItem>
                                 <MudSelectItem Value="BetKind.Other">Outra</MudSelectItem>
                             </MudSelect>
                             <MudTextField T="string" @bind-Value="_description" Label="O que apostaste" MaxLength="@BetValidator.MaxDescription" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" />
@@ -655,6 +657,8 @@
     {
         BetKind.Sports => "Desporto",
         BetKind.EuroMillions => "Euromilhões",
+        BetKind.EuroDreams => "EuroDreams",
+        BetKind.Totoloto => "Totoloto",
         _ => "Outra"
     };
 

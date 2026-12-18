@@ -128,7 +128,7 @@ public static class BetBreakdownCalculator
 
         return new BetBreakdown(
             Rows(settled, b => string.IsNullOrWhiteSpace(b.Platform) ? "Sem operador" : b.Platform.Trim()),
-            Rows(settled, b => b.Kind switch { BetKind.Sports => "Desporto", BetKind.EuroMillions => "Euromilhões", _ => "Outra" }),
+            Rows(settled, b => b.Kind switch { BetKind.Sports => "Desporto", BetKind.EuroMillions => "Euromilhões", BetKind.EuroDreams => "EuroDreams", BetKind.Totoloto => "Totoloto", _ => "Outra" }),
             Rows(settled, b => OddsBand(b.Odds)));
     }
 

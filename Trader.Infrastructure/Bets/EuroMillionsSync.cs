@@ -113,21 +113,26 @@ public sealed class EuroMillionsSyncWorker(IServiceScopeFactory scopes, TimeProv
             using IServiceScope scope = scopes.CreateScope();
             TraderDbContext db = scope.ServiceProvider.GetRequiredService<TraderDbContext>();
 
-            if (!await db.EuroMillionsDraws.AnyAsync(cancellationToken))
-            {
-                return;
-            }
-
             DateOnly? latest = await db.EuroMillionsDraws.AsNoTracking().MaxAsync(d => (DateOnly?)d.Date, cancellationToken);
             DateOnly? expected = EuroMillionsSchedule.LatestExpectedDraw(timeProvider.GetUtcNow());
 
-            if (latest is { } have && expected is { } want && have >= want)
+            if (latest is not null && !(expected is { } want && latest.Value >= want))
             {
-                return;
+                EuroMillionsSyncResult result = await scope.ServiceProvider.GetRequiredService<EuroMillionsSyncService>().SyncAsync(cancellationToken);
+                logger.LogInformation("EuroMillions sync: {Added} new, failure: {Failure}", result.Added, result.Failure);
             }
 
-            EuroMillionsSyncResult result = await scope.ServiceProvider.GetRequiredService<EuroMillionsSyncService>().SyncAsync(cancellationToken);
-            logger.LogInformation("EuroMillions sync: {Added} new, failure: {Failure}", result.Added, result.Failure);
+            if (await db.EuroDreamsDraws.AnyAsync(cancellationToken))
+            {
+                DateOnly? dreamsLatest = await db.EuroDreamsDraws.AsNoTracking().MaxAsync(d => (DateOnly?)d.Date, cancellationToken);
+                DateOnly? dreamsExpected = EuroDreamsSchedule.LatestExpectedDraw(timeProvider.GetUtcNow());
+
+                if (!(dreamsLatest is { } dh && dreamsExpected is { } dw && dh >= dw))
+                {
+                    EuroMillionsSyncResult dreams = await scope.ServiceProvider.GetRequiredService<EuroDreamsSyncService>().SyncAsync(cancellationToken);
+                    logger.LogInformation("EuroDreams sync: {Added} new, failure: {Failure}", dreams.Added, dreams.Failure);
+                }
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

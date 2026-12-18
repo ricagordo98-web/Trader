@@ -29,3 +29,24 @@ Odds comparison and event suggestions (needs a licensed odds data source and API
 ## Testing
 
 Parser (date formats, non-draw days, star range by era, bad lines), chi-square p-value against known values, stats counts, star statistics only for the 12-star era, prize tier probabilities (jackpot 1/139 838 160, tiers sum with the no-prize case to 1), bet net/ROI/month summary, blocking limits and streak warning, API round trips, ownership isolation for bets.
+
+## Part 2 (2026-12-18): tools, odds, other games
+
+Built after the first part, all additive. Limits: increases (and switching a limit off) take effect after 24 h, decreases apply at once; a voluntary pause can only be extended; chasing-loss warnings (a bet within 60 min of a loss, or more than double the usual stake after a loss) never block. Deposits and withdrawals feed an estimated operator balance; odds calculator (margin, fair odds), expected value with quarter Kelly capped at 2% of the bankroll and the monthly limits, ROI with a confidence interval and bets needed, CLV from closing odds, a seeded bankroll simulator labelled as a simulation, and a breakdown by operator, kind and odds band (groups under 20 bets are muted).
+
+**Sources checked for odds (robots.txt read, one request each):**
+
+| Operator | Result |
+|---|---|
+| Betclic Portugal | `robots.txt` only blocks URLs with a query string. The home page embeds a server-rendered state with the full-time 1X2 of about 40 upcoming football matches. **Used.** Cached 10 min, refresh limited to once every 2 min, generic user agent, live matches excluded. |
+| Bwin | The page calls an internal API with a key lifted from its own front end, and the default 3-way market is "2UP" (early payout), whose prices are not comparable with a plain 1X2. **Not used.** |
+| ESC Online | Cloudflare challenge. **Not used** (no bypass). |
+| Betano, Placard, Solverde | Odds only appear after the page's own scripts run. **Not used.** |
+
+Other operators are compared by typing their odds; a guard flags legs that differ by more than 15% or a best-of-both book with negative margin as a probable mismatch. Odds suggestions are hidden while the user is paused or has hit a limit.
+
+**Other games:** EuroDreams history comes from the same third-party archive (326 draws since 2023-11-06, Mondays and Thursdays only, numbers 1-40, dream number 1-5, row count equal to the last draw number every year). Totoloto (5 of 49 plus a lucky number of 13, Wednesdays and Saturdays) has only rules and the jackpot odds: no verifiable results source was found. `BetKind` gained `EuroDreams` and `Totoloto`.
+
+**Also:** Hoje shows net worth (real accounts at balance plus unrealised result, plus the estimated betting balance; demo accounts excluded; accounts in another currency are skipped and counted) and warns when betting is more than 10% of it. Bets unresolved for 48 h raise one in-app reminder each through the existing alert pipeline (ntfy only if a topic is configured).
+
+**Not built:** betting lab on historical results, automatic closing-odds capture for linked bets, a weekly betting summary, a user-set betting cap.
