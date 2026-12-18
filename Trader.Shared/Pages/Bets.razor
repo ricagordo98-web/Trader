@@ -1,0 +1,255 @@
+@page "/bets"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Apostas · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <MudText Typo="Typo.h4" Class="mb-1">Apostas</MudText>
+    <MudText Typo="Typo.body2" Class="symbol-name mb-4">
+        Aqui registas o que apostas, para veres o que realmente ganhas ou perdes. Apostar é jogo, não investimento: as casas têm uma margem a seu favor e não há forma de a vencer de forma garantida.
+        Só registo apostas feitas em operadores licenciados em Portugal (o Polymarket não está disponível cá).
+    </MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_overview is { } overview)
+    {
+        @if (overview.BlockedReason is { } blocked)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-3">@blocked</MudAlert>
+        }
+
+        @foreach (string warning in overview.Warnings)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">@warning</MudAlert>
+        }
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" lg="4">
+                <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
+                    <MudText Typo="Typo.subtitle1" Class="mb-1">Os meus limites mensais</MudText>
+                    <MudText Typo="Typo.caption" Class="symbol-name d-block mb-2">Definidos por ti, valem como regra: com o limite atingido, a app não deixa registar mais apostas. 0 desliga o limite.</MudText>
+                    <MudNumericField T="double" @bind-Value="_lossLimit" Label="Perda máxima por mês" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Class="mb-2" />
+                    <MudNumericField T="double" @bind-Value="_stakeLimit" Label="Máximo apostado por mês" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Class="mb-2" />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveLimitsAsync">Guardar limites</MudButton>
+                </MudPaper>
+
+                <MudPaper Elevation="0" Outlined="true" Class="pa-4">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2">Nova aposta</MudText>
+                    <MudSelect T="BetKind" @bind-Value="_kind" Label="Tipo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2">
+                        <MudSelectItem Value="BetKind.Sports">Desporto</MudSelectItem>
+                        <MudSelectItem Value="BetKind.EuroMillions">Euromilhões</MudSelectItem>
+                        <MudSelectItem Value="BetKind.Other">Outra</MudSelectItem>
+                    </MudSelect>
+                    <MudTextField T="string" @bind-Value="_description" Label="O que apostaste" MaxLength="@BetValidator.MaxDescription" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+                    <MudTextField T="string" @bind-Value="_platform" Label="Operador" MaxLength="64" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+                    <div class="d-flex gap-2 mb-2">
+                        <MudNumericField T="double" @bind-Value="_stake" Label="Valor" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                        <MudNumericField T="double?" @bind-Value="_odds" Label="Odds (opcional)" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_busy || overview.BlockedReason is not null)" OnClick="PlaceAsync">Registar aposta</MudButton>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" lg="8">
+                <div class="d-flex flex-wrap gap-3 mb-3">
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="flex:1 1 150px">
+                        <MudText Typo="Typo.caption" Class="symbol-name">Resultado total</MudText>
+                        <MudText Typo="Typo.h6" Color="@NetColor(overview.Summary.Net)">@Signed(overview.Summary.Net)</MudText>
+                    </MudPaper>
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="flex:1 1 150px">
+                        <MudText Typo="Typo.caption" Class="symbol-name">Retorno sobre o apostado</MudText>
+                        <MudText Typo="Typo.h6">@(overview.Summary.Roi is { } roi ? (roi * 100).ToString("+0.0;-0.0;0.0", Pt) + "%" : "—")</MudText>
+                    </MudPaper>
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="flex:1 1 150px">
+                        <MudText Typo="Typo.caption" Class="symbol-name">Este mês: apostado / resultado</MudText>
+                        <MudText Typo="Typo.h6">@overview.Summary.MonthStaked.ToString("N2", Pt) / <span style="@($"color:var(--mud-palette-{(overview.Summary.MonthNet >= 0 ? "success" : "error")})")">@Signed(overview.Summary.MonthNet)</span></MudText>
+                    </MudPaper>
+                    <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="flex:1 1 150px">
+                        <MudText Typo="Typo.caption" Class="symbol-name">Por resolver</MudText>
+                        <MudText Typo="Typo.h6">@overview.Summary.Pending</MudText>
+                    </MudPaper>
+                </div>
+
+                <MudPaper Elevation="0" Outlined="true">
+                    <MudTable Items="overview.Bets" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="BetDto">
+                        <HeaderContent>
+                            <MudTh>Data</MudTh>
+                            <MudTh>Aposta</MudTh>
+                            <MudTh Style="text-align:right">Valor</MudTh>
+                            <MudTh Style="text-align:right">Resultado</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.PlacedAt.ToLocalTime().ToString("dd/MM/yy", Pt)</MudTd>
+                            <MudTd>
+                                @context.Description
+                                <MudText Typo="Typo.caption" Class="symbol-name">@Label(context.Kind)@(context.Platform.Length > 0 ? " · " + context.Platform : string.Empty)@(context.Odds is { } o ? " · odds " + o.ToString("0.##", Pt) : string.Empty)</MudText>
+                            </MudTd>
+                            <MudTd Style="text-align:right">@context.Stake.ToString("N2", Pt)</MudTd>
+                            <MudTd Style="text-align:right">
+                                @if (context.Net is { } net)
+                                {
+                                    <MudText Typo="Typo.body2" Color="@NetColor(net)">@Signed(net) @(context.Status == BetStatus.Void ? "(anulada)" : string.Empty)</MudText>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Class="ma-0">por resolver</MudChip>
+                                }
+                            </MudTd>
+                            <MudTd Style="text-align:right;white-space:nowrap">
+                                @if (context.Status == BetStatus.Pending)
+                                {
+                                    <MudButton Size="Size.Small" Color="Color.Success" OnClick="@(() => WonAsync(context))">Ganhou</MudButton>
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => SettleAsync(context, BetStatus.Lost, null))">Perdeu</MudButton>
+                                    <MudButton Size="Size.Small" OnClick="@(() => SettleAsync(context, BetStatus.Void, null))">Anulada</MudButton>
+                                }
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="@($"Apagar {context.Description}")" OnClick="@(() => DeleteAsync(context))" />
+                            </MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">Ainda não registaste apostas.</MudText></NoRecordsContent>
+                    </MudTable>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+    else
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="240px" />
+    }
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private BetsOverview? _overview;
+    private double _lossLimit;
+    private double _stakeLimit;
+    private BetKind _kind = BetKind.Sports;
+    private string _description = string.Empty;
+    private string _platform = string.Empty;
+    private double _stake;
+    private double? _odds;
+    private string? _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _overview = await Api.GetBetsAsync(_cts.Token);
+            _lossLimit = _overview.Limits.MonthlyLossLimit;
+            _stakeLimit = _overview.Limits.MonthlyStakeLimit;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private async Task SaveLimitsAsync()
+    {
+        await RunAsync(async () => await Api.SaveBetLimitsAsync(new BetLimits(_lossLimit, _stakeLimit), _cts.Token), "Limites guardados.");
+    }
+
+    private async Task PlaceAsync()
+    {
+        bool ok = await RunAsync(async () => await Api.PlaceBetAsync(new SaveBetRequest(null, _kind, _description, _platform, _stake, _odds), _cts.Token), "Aposta registada.");
+
+        if (ok)
+        {
+            _description = string.Empty;
+            _stake = 0;
+            _odds = null;
+        }
+    }
+
+    private async Task WonAsync(BetDto bet)
+    {
+        if (bet.Odds is not null)
+        {
+            await SettleAsync(bet, BetStatus.Won, null);
+            return;
+        }
+
+        DialogParameters<TextPromptDialog> parameters = new() { { x => x.Title, "Quanto recebeste?" }, { x => x.Label, "Valor recebido (com o que apostaste)" } };
+        IDialogReference dialog = await DialogService.ShowAsync<TextPromptDialog>(string.Empty, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        DialogResult? result = await dialog.Result;
+
+        if (result is { Canceled: false, Data: string text } && double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double amount))
+        {
+            await SettleAsync(bet, BetStatus.Won, amount);
+        }
+    }
+
+    private Task SettleAsync(BetDto bet, BetStatus status, double? returned) =>
+        RunAsync(async () => await Api.SettleBetAsync(bet.Id, new SettleBetRequest(status, returned), _cts.Token), "Aposta atualizada.");
+
+    private async Task DeleteAsync(BetDto bet)
+    {
+        bool? confirmed = await DialogService.ShowMessageBoxAsync("Apagar aposta", $"Apagar \"{bet.Description}\"?", yesText: "Apagar", cancelText: "Cancelar");
+
+        if (confirmed == true)
+        {
+            await RunAsync(async () => await Api.DeleteBetAsync(bet.Id, _cts.Token) ? null : "Não foi possível apagar.", "Aposta apagada.");
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<Task<string?>> action, string success)
+    {
+        _busy = true;
+
+        try
+        {
+            string? error = await action();
+
+            if (error is not null)
+            {
+                Snackbar.Add(error, Severity.Error);
+                return false;
+            }
+
+            Snackbar.Add(success, Severity.Success);
+            await LoadAsync();
+            return true;
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Não foi possível falar com o servidor.", Severity.Error);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Label(BetKind kind) => kind switch
+    {
+        BetKind.Sports => "Desporto",
+        BetKind.EuroMillions => "Euromilhões",
+        _ => "Outra"
+    };
+
+    private static string Signed(double value) => value.ToString("+#,##0.00;-#,##0.00;0,00", Pt);
+
+    private static Color NetColor(double value) => value > 0 ? Color.Success : value < 0 ? Color.Error : Color.Default;
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

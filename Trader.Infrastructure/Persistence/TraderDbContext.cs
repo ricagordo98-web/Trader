@@ -1,4 +1,5 @@
 using Trader.Core.Accounts;
+using Trader.Core.Bets;
 using Trader.Core.Arena;
 using Trader.Core.Alerts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -25,6 +26,8 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
     public DbSet<JournalTrade> JournalTrades => Set<JournalTrade>();
     public DbSet<TradingAccount> TradingAccounts => Set<TradingAccount>();
+    public DbSet<Bet> Bets => Set<Bet>();
+    public DbSet<EuroMillionsDraw> EuroMillionsDraws => Set<EuroMillionsDraw>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<ProjectionRecord> ProjectionRecords => Set<ProjectionRecord>();
@@ -134,6 +137,23 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.Property(t => t.EntryTime).HasConversion(utcTicks);
             entity.Property(t => t.ExitTime).HasConversion(utcTicks);
             entity.HasIndex(t => t.AccountId);
+        });
+
+        modelBuilder.Entity<Bet>(entity =>
+        {
+            entity.HasIndex(b => new { b.UserId, b.PlacedAt });
+            entity.Property(b => b.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(b => b.Description).HasMaxLength(BetValidator.MaxDescription).IsRequired();
+            entity.Property(b => b.Platform).HasMaxLength(64);
+            entity.Property(b => b.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(b => b.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(b => b.PlacedAt).HasConversion(utcTicks);
+            entity.Property(b => b.SettledAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<EuroMillionsDraw>(entity =>
+        {
+            entity.HasIndex(d => d.Date).IsUnique();
         });
 
         modelBuilder.Entity<TradingAccount>(entity =>

@@ -13,6 +13,11 @@
         <MudNavLink Href="/system" Icon="@Icons.Material.Filled.Rule">O meu sistema</MudNavLink>
     </MudNavGroup>
 
+    <MudNavGroup Title="Apostas" Icon="@Icons.Material.Filled.Casino" Expanded="@IsOpen("bets")" ExpandedChanged="@(open => Set("bets", open))">
+        <MudNavLink Href="/bets" Icon="@Icons.Material.Filled.ReceiptLong">Registo e limites</MudNavLink>
+        <MudNavLink Href="/euromillions" Icon="@Icons.Material.Filled.Looks5">Euromilhões</MudNavLink>
+    </MudNavGroup>
+
     <MudNavGroup Title="Mercados" Icon="@Icons.Material.Filled.CandlestickChart" Expanded="@IsOpen("markets")" ExpandedChanged="@(open => Set("markets", open))">
         <MudNavLink Href="/trading" Icon="@Icons.Material.Filled.CandlestickChart">Ativos</MudNavLink>
         <MudNavLink Href="/charts" Icon="@Icons.Material.Filled.GridView">Gráficos</MudNavLink>
@@ -42,6 +47,7 @@
     private static readonly (string Key, string[] Paths)[] Groups =
     [
         ("trade", ["prediction", "analysis", "core", "journal", "accounts", "system"]),
+        ("bets", ["bets", "euromillions"]),
         ("markets", ["trading", "charts", "market", "news", "calendar", "community"]),
         ("lab", ["projection", "rotation", "arena"]),
         ("learn", ["learning", "simulator", "help"])

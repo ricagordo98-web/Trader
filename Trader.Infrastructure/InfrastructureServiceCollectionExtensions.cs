@@ -1,4 +1,5 @@
 using Trader.Infrastructure.Accounts;
+using Trader.Infrastructure.Bets;
 using Trader.Infrastructure.LongTerm;
 using Trader.Infrastructure.TradingSystem;
 using Trader.Infrastructure.Arena;
@@ -82,6 +83,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IJournalService, JournalService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<ICorePlanService, CorePlanService>();
+        services.AddScoped<IBetsService, BetsService>();
+        services.AddScoped<IEuroMillionsService, EuroMillionsService>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();

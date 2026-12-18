@@ -1,0 +1,82 @@
+using System.Security.Claims;
+using Trader.Core.Abstractions;
+using Trader.Core.Bets;
+
+namespace Trader.Web.Endpoints;
+
+public static class BetsEndpoints
+{
+    private const int MaxImportBytes = 2 * 1024 * 1024;
+
+    public static IEndpointRouteBuilder MapBetsEndpoints(this IEndpointRouteBuilder app)
+    {
+        RouteGroupBuilder bets = app.MapGroup("/api/bets").RequireAuthorization();
+
+        bets.MapGet("/", async (ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetOverviewAsync(UserId(user), cancellationToken)));
+
+        bets.MapPost("/", async (SaveBetRequest request, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            ToResult(await service.PlaceAsync(UserId(user), request, cancellationToken)));
+
+        bets.MapPost("/{id:long}/settle", async (long id, SettleBetRequest request, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            ToResult(await service.SettleAsync(UserId(user), id, request, cancellationToken)));
+
+        bets.MapDelete("/{id:long}", async (long id, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+            await service.DeleteAsync(UserId(user), id, cancellationToken) ? Results.NoContent() : Results.NotFound());
+
+        bets.MapPut("/limits", async (BetLimits limits, ClaimsPrincipal user, IBetsService service, CancellationToken cancellationToken) =>
+        {
+            IReadOnlyList<string> errors = await service.SaveLimitsAsync(UserId(user), limits, cancellationToken);
+
+            return errors.Count == 0
+                ? Results.NoContent()
+                : Results.Problem(title: string.Join(" ", errors), statusCode: StatusCodes.Status400BadRequest);
+        });
+
+        RouteGroupBuilder draws = app.MapGroup("/api/euromillions").RequireAuthorization();
+
+        draws.MapGet("/draws", async (IEuroMillionsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.ListAsync(cancellationToken)));
+
+        draws.MapGet("/stats", async (IEuroMillionsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetStatsAsync(cancellationToken)));
+
+        draws.MapPost("/import", async (HttpRequest request, IEuroMillionsService service, CancellationToken cancellationToken) =>
+        {
+            if (request.ContentLength > MaxImportBytes)
+            {
+                return Results.Problem(title: "O texto é demasiado grande (máximo 2 MB).", statusCode: StatusCodes.Status413PayloadTooLarge);
+            }
+
+            using StreamReader reader = new(request.Body);
+            string text = await reader.ReadToEndAsync(cancellationToken);
+
+            return text.Length > MaxImportBytes
+                ? Results.Problem(title: "O texto é demasiado grande (máximo 2 MB).", statusCode: StatusCodes.Status413PayloadTooLarge)
+                : Results.Ok(await service.ImportAsync(text, cancellationToken));
+        });
+
+        draws.MapPost("/draws", async (AddDrawRequest request, IEuroMillionsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.AddAsync(request, cancellationToken)));
+
+        draws.MapDelete("/draws/{date}", async (DateOnly date, IEuroMillionsService service, CancellationToken cancellationToken) =>
+            await service.DeleteAsync(date, cancellationToken) ? Results.NoContent() : Results.NotFound());
+
+        return app;
+    }
+
+    private static string UserId(ClaimsPrincipal user) =>
+        user.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new InvalidOperationException("Authenticated user without an identifier.");
+
+    private static IResult ToResult(JournalResult<BetDto> result)
+    {
+        if (result.NotFound)
+        {
+            return Results.NotFound();
+        }
+
+        return result.Value is { } bet && result.Errors.Count == 0
+            ? Results.Ok(bet)
+            : Results.Problem(title: string.Join(" ", result.Errors), statusCode: StatusCodes.Status400BadRequest);
+    }
+}
