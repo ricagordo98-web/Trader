@@ -116,6 +116,7 @@ app.MapBacktestEndpoints();
 app.MapRotationEndpoints();
 app.MapJournalEndpoints();
 app.MapAccountEndpoints();
+app.MapCoreEndpoints();
 app.MapAlertEndpoints();
 app.MapSystemEndpoints();
 app.MapAgenderEndpoints();

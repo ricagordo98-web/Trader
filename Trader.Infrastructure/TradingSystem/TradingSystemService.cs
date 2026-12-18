@@ -276,7 +276,7 @@ public sealed class TradingSystemService(
             .Select(i => (AssetClass?)i.AssetClass)
             .FirstOrDefaultAsync(cancellationToken);
 
-        IReadOnlyList<JournalTradeDto> trades = await journal.ListAsync(userId, null, cancellationToken);
+        IReadOnlyList<JournalTradeDto> trades = await ListSystemTradesAsync(userId, cancellationToken);
         int pending = await PendingCountAsync(userId, cancellationToken);
         TradingSetupDto? setup = null;
 
@@ -652,9 +652,20 @@ public sealed class TradingSystemService(
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<IReadOnlyList<SystemTrade>> LoadTradesAsync(string userId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<JournalTradeDto>> ListSystemTradesAsync(string userId, CancellationToken cancellationToken)
     {
         IReadOnlyList<JournalTradeDto> trades = await journal.ListAsync(userId, null, cancellationToken);
+        HashSet<long> longTerm = (await dbContext.TradingAccounts.AsNoTracking()
+            .Where(a => a.UserId == userId && a.Purpose == AccountPurpose.LongTerm)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        return longTerm.Count == 0 ? trades : trades.Where(t => t.AccountId is not { } id || !longTerm.Contains(id)).ToList();
+    }
+
+    private async Task<IReadOnlyList<SystemTrade>> LoadTradesAsync(string userId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<JournalTradeDto> trades = await ListSystemTradesAsync(userId, cancellationToken);
         Dictionary<long, TradeRecord> records = await dbContext.TradeRecords.AsNoTracking().Where(r => r.UserId == userId).ToDictionaryAsync(r => r.TradeId, cancellationToken);
 
         return trades.Select(t => new SystemTrade(t, records.GetValueOrDefault(t.Id))).ToList();

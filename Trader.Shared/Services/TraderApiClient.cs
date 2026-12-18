@@ -1,4 +1,5 @@
 using Trader.Core.Accounts;
+using Trader.Core.LongTerm;
 using System.Net.Http.Json;
 using Trader.Core.Agender;
 using Trader.Core.Analysis;
@@ -637,6 +638,15 @@ public sealed class TraderApiClient(HttpClient httpClient)
     public async Task<string?> RunArenaHistoryAsync(CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await httpClient.PostAsync("api/arena/history/run", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<CorePlan> GetCorePlanAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<CorePlan>("api/core/plan", cancellationToken) ?? new CorePlan(0, []);
+
+    public async Task<string?> SaveCorePlanAsync(CorePlan plan, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync("api/core/plan", plan, cancellationToken);
         return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
     }
 

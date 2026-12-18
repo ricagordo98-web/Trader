@@ -1,4 +1,5 @@
 using Trader.Infrastructure.Accounts;
+using Trader.Infrastructure.LongTerm;
 using Trader.Infrastructure.TradingSystem;
 using Trader.Infrastructure.Arena;
 using Trader.Infrastructure.Assistant;
@@ -80,6 +81,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIntradayBacktestService, IntradayBacktestService>();
         services.AddScoped<IJournalService, JournalService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<ICorePlanService, CorePlanService>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();

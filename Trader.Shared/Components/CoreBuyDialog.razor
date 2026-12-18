@@ -1,0 +1,108 @@
+@inject TraderApiClient Api
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Registar compra: @Symbol</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.caption" Class="symbol-name mb-3">
+            Regista a compra que fizeste na corretora. Fica na Carteira, ligada à conta de longo prazo, sem stop.
+        </MudText>
+
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudSelect T="long" @bind-Value="_accountId" Label="Conta" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (TradingAccountDto account in Accounts)
+                    {
+                        <MudSelectItem T="long" Value="account.Id">@account.Name · @account.Platform</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_quantity" Label="Quantidade" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_price" Label="Preço por unidade" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_fees" Label="Comissões" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_fx" Label="Conversão p/ moeda da conta" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" HelperText="1 se o ativo for na moeda da conta." />
+            </MudItem>
+        </MudGrid>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_busy" OnClick="SaveAsync">Registar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private long _accountId;
+    private double _quantity;
+    private double _price;
+    private double _fees;
+    private double _fx = 1;
+    private string? _error;
+    private bool _busy;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Symbol { get; set; } = string.Empty;
+
+    [Parameter] public double Quantity { get; set; }
+
+    [Parameter] public double Price { get; set; }
+
+    [Parameter] public double FxRate { get; set; } = 1;
+
+    [Parameter] public IReadOnlyList<TradingAccountDto> Accounts { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        _quantity = Quantity;
+        _price = Price;
+        _fx = FxRate;
+        _accountId = Accounts.FirstOrDefault()?.Id ?? 0;
+    }
+
+    private async Task SaveAsync()
+    {
+        TradingAccountDto? account = Accounts.FirstOrDefault(a => a.Id == _accountId);
+
+        if (account is null)
+        {
+            _error = "Escolhe a conta de longo prazo.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _error = await Api.OpenTradeAsync(new OpenTradeRequest(Symbol, TradeDirection.Buy, DateTimeOffset.Now, _price, _quantity, null, null, _fx, _fees, account.Platform, "Compra de longo prazo", null, account.Id));
+
+            if (_error is null)
+            {
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível guardar. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

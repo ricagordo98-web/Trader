@@ -7,6 +7,7 @@
     <MudNavGroup Title="Operar" Icon="@Icons.Material.Filled.Rule" Expanded="@IsOpen("trade")" ExpandedChanged="@(open => Set("trade", open))">
         <MudNavLink Href="/prediction" Icon="@Icons.Material.Filled.AutoGraph">Ideias</MudNavLink>
         <MudNavLink Href="/analysis" Icon="@Icons.Material.Filled.FactCheck">Análise de trade</MudNavLink>
+        <MudNavLink Href="/core" Icon="@Icons.Material.Filled.Savings">Longo prazo</MudNavLink>
         <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.AccountBalanceWallet">Carteira</MudNavLink>
         <MudNavLink Href="/accounts" Icon="@Icons.Material.Filled.AccountBalance">Contas</MudNavLink>
         <MudNavLink Href="/system" Icon="@Icons.Material.Filled.Rule">O meu sistema</MudNavLink>
@@ -40,7 +41,7 @@
 @code {
     private static readonly (string Key, string[] Paths)[] Groups =
     [
-        ("trade", ["prediction", "analysis", "journal", "accounts", "system"]),
+        ("trade", ["prediction", "analysis", "core", "journal", "accounts", "system"]),
         ("markets", ["trading", "charts", "market", "news", "calendar", "community"]),
         ("lab", ["projection", "rotation", "arena"]),
         ("learn", ["learning", "simulator", "help"])
