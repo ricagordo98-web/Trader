@@ -10,7 +10,7 @@
 @inject IServerEndpointSettings ServerEndpoint
 @inject ISnackbar Snackbar
 
-<PageTitle>Configurações · Trader</PageTitle>
+<PageTitle>Configurações · Financer</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="pa-6">
     <MudText Typo="Typo.h4" Class="mb-4">Configurações</MudText>
@@ -171,7 +171,7 @@
                         <MudItem xs="12" md="6"><MudTextField T="string" @bind-Value="_ntfyTopic" Label="Tópico (vazio = desligado)" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="64" /></MudItem>
                         <MudItem xs="12" md="6"><MudTextField T="string" @bind-Value="_ntfyServer" Label="Servidor" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                         <MudItem xs="12"><MudTextField T="string" @bind-Value="_ntfyPublicUrl" Label="Endereço público da app (opcional)" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="https://trader.exemplo.com"
-                                                       HelperText="Com este endereço, tocar na notificação abre a app no sítio certo (e aparece o botão Abrir no Trader). Tem de ser acessível a partir do telemóvel." /></MudItem>
+                                                       HelperText="Com este endereço, tocar na notificação abre a app no sítio certo (e aparece o botão Abrir no Financer). Tem de ser acessível a partir do telemóvel." /></MudItem>
                         <MudItem xs="12">
                             <MudSwitch T="bool" @bind-Value="_ntfyPushMarket" Color="Color.Primary" Label="Enviar também novidades do mercado (sugestões, radar, calendário, resumo) para o tópico partilhado" />
                             <MudText Typo="Typo.caption" Class="symbol-name">Desligado por omissão: só chegam ao telemóvel os stops e alvos das tuas trades, os alertas de preço e as tuas regras.</MudText>
@@ -256,7 +256,7 @@
                 <MudText Typo="Typo.subtitle1" Class="mb-1">Enviar as trades para o Agender</MudText>
                 <MudText Typo="Typo.caption" Class="symbol-name mb-3">
                     As trades do Diário (abertas e fechadas) são enviadas para o Agender, que as mostra num calendário com os ganhos e perdas por dia, semana e mês.
-                    No Agender, abre Definições → Trader, gera uma chave e cola-a aqui. O envio é automático (a cada ~20 segundos, só quando algo muda) e o Trader continua a funcionar se o Agender estiver fechado.
+                    No Agender, abre Definições → Trader, gera uma chave e cola-a aqui. O envio é automático (a cada ~20 segundos, só quando algo muda) e o Financer continua a funcionar se o Agender estiver fechado.
                 </MudText>
                 @if (_agenderError is not null)
                 {
@@ -334,7 +334,7 @@
                     <MudItem xs="12">
                         <MudPaper Elevation="0" Outlined="true" Class="pa-4">
                             <MudText Typo="Typo.subtitle1" Class="mb-1">Servidor</MudText>
-                            <MudText Typo="Typo.caption" Class="symbol-name mb-3">Endereço do servidor Trader a que esta app se liga. A alteração aplica-se depois de reiniciares a app.</MudText>
+                            <MudText Typo="Typo.caption" Class="symbol-name mb-3">Endereço do servidor Financer a que esta app se liga. A alteração aplica-se depois de reiniciares a app.</MudText>
                             <div class="d-flex flex-wrap gap-3 align-center">
                                 <MudTextField T="string" @bind-Value="_serverUrl" Label="URL" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1" Immediate="true" />
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveServerUrl">Guardar</MudButton>
@@ -832,7 +832,7 @@
         }
         catch (HttpRequestException)
         {
-            _agenderError = "Não foi possível falar com o servidor do Trader.";
+            _agenderError = "Não foi possível falar com o servidor do Financer.";
         }
 
         _busy = false;
