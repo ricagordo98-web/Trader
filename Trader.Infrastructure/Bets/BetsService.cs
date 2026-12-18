@@ -29,7 +29,8 @@ public sealed class BetsService(TraderDbContext dbContext, TimeProvider timeProv
             BetGuard.CanPlace(bets, state.Effective, 0.01, now, zone, state.PausedUntil),
             transfers.Select(t => ToDto(t, now)).ToList(),
             Cash(transfers, bets, summary),
-            BetStatistics.Track(bets));
+            BetStatistics.Track(bets),
+            BetBreakdownCalculator.Calculate(bets));
     }
 
     public async Task<JournalResult<BetDto>> PlaceAsync(string userId, SaveBetRequest request, CancellationToken cancellationToken)

@@ -137,7 +137,8 @@ public sealed record BetsOverview(
     string? BlockedReason,
     IReadOnlyList<TransferDto> Transfers,
     CashSummary Cash,
-    BetTrackRecord Track);
+    BetTrackRecord Track,
+    BetBreakdown? Breakdown = null);
 
 public static class BetCalculator
 {

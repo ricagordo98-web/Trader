@@ -290,6 +290,36 @@
                             <p class="fz-card-sub">@advice.Reading</p>
                         </SectionCard>
                     </MudItem>
+
+                    <MudItem xs="12">
+                        <SectionCard Title="Simulador de banca" Subtitle="Mostra o quanto a sorte pesa: mesmo com uma vantagem real, a banca sobe e desce muito. É uma simulação com os números que escolheres, não uma previsão." Index="2">
+                            <div class="d-flex flex-wrap gap-3 mb-4">
+                                <MudNumericField T="double" @bind-Value="_simBankroll" Label="Banca inicial" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:160px" />
+                                <MudNumericField T="double" @bind-Value="_simStakePercent" Label="% da banca por aposta" Min="0" Max="100" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:190px" />
+                                <MudNumericField T="double" @bind-Value="_simOdds" Label="Odds" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:120px" />
+                                <MudNumericField T="double" @bind-Value="_simProbability" Label="Probabilidade real de ganhar (%)" Min="0" Max="100" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:240px" />
+                                <MudNumericField T="int" @bind-Value="_simBets" Label="Nº de apostas" Min="1" Max="@BankrollSimulator.MaxBets" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:150px" />
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Simulate">Simular</MudButton>
+                            </div>
+
+                            @if (_simError is not null)
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@_simError</MudAlert>
+                            }
+                            else if (_simulation is { } sim)
+                            {
+                                <MudText Typo="Typo.caption" Class="symbol-name d-block mb-2">Vantagem por euro apostado com estes números: @((_simProbability / 100 * _simOdds - 1) * 100 > 0 ? "+" : string.Empty)@(((_simProbability / 100 * _simOdds - 1) * 100).ToString("0.0", Pt))%. Cada simulação repete a sequência 2 000 vezes.</MudText>
+                                <div class="fz-tiles">
+                                    <StatTile Label="Banca final típica" Value="@sim.MedianFinal.ToString("N0", Pt)" Sub="mediana das simulações" />
+                                    <StatTile Label="Em 80% dos casos" Value="@($"{sim.P10Final.ToString("N0", Pt)} a {sim.P90Final.ToString("N0", Pt)}")" Sub="entre o pior e o melhor dos 10%" />
+                                    <StatTile Label="Acabar a perder" Value="@sim.ChanceOfLoss.ToString("P0", Pt)" Tone="@(sim.ChanceOfLoss > 0.5 ? StatTone.Warning : StatTone.Neutral)" Sub="banca final abaixo da inicial" />
+                                    <StatTile Label="Ficar com menos de 10%" Value="@sim.ChanceOfRuin.ToString("P0", Pt)" Tone="@(sim.ChanceOfRuin > 0.05 ? StatTone.Negative : StatTone.Neutral)" Sub="em algum momento do caminho" />
+                                    <StatTile Label="Pior queda típica" Value="@sim.MedianMaxDrawdown.ToString("P0", Pt)" Sub="@($"no 1 em cada 20 pior: {sim.P95MaxDrawdown.ToString("P0", Pt)}")" />
+                                </div>
+                                <BankrollBand Result="sim" Start="_simBankroll" />
+                            }
+                        </SectionCard>
+                    </MudItem>
                 </MudGrid>
             </MudTabPanel>
 
@@ -323,6 +353,15 @@
                         <p class="fz-sub">Em @track.ClvCount apostas, apanhaste melhor preço do que o fecho em @((track.ClvPositiveShare ?? 0).ToString("P0", Pt)) delas.</p>
                     }
                 </SectionCard>
+
+                @if (overview.Breakdown is { } breakdown && (breakdown.ByPlatform.Count > 0 || breakdown.ByOdds.Count > 0))
+                {
+                    <SectionCard Title="Onde ganhas e onde perdes" Subtitle="Só apostas resolvidas. Grupos com menos de 20 apostas aparecem esbatidos: são demasiado pequenos para tirar conclusões." Index="6" Flush="true">
+                        @Breakdown("Por operador", breakdown.ByPlatform)
+                        @Breakdown("Por tipo de aposta", breakdown.ByKind)
+                        @Breakdown("Por odds", breakdown.ByOdds)
+                    </SectionCard>
+                }
 
                 @if (overview.Summary.ByKind.Count > 0)
                 {
@@ -367,6 +406,55 @@
     private bool _bankrollSet;
     private string? _error;
     private bool _busy;
+
+    private double _simBankroll = 100;
+    private double _simStakePercent = 2;
+    private double _simOdds = 2;
+    private double _simProbability = 50;
+    private int _simBets = 200;
+    private SimulationResult? _simulation;
+    private string? _simError;
+
+    private void Simulate()
+    {
+        SimulationInput input = new(_simBankroll, _simStakePercent, _simOdds, _simProbability / 100, _simBets);
+        _simError = BankrollSimulator.Validate(input);
+        _simulation = _simError is null ? BankrollSimulator.Run(input) : null;
+    }
+
+    private RenderFragment Breakdown(string title, IReadOnlyList<BreakdownRow> rows) => builder =>
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        int seq = 0;
+        builder.OpenElement(seq++, "div");
+        builder.AddAttribute(seq++, "class", "px-5 pt-3");
+        builder.OpenElement(seq++, "div");
+        builder.AddAttribute(seq++, "class", "fz-test-title");
+        builder.AddContent(seq++, title);
+        builder.CloseElement();
+        builder.OpenElement(seq++, "table");
+        builder.AddAttribute(seq++, "class", "fz-mini-table");
+        builder.AddMarkupContent(seq++, "<thead><tr><th>Grupo</th><th>Apostas</th><th>Apostado</th><th>Resultado</th><th>Retorno</th></tr></thead>");
+        builder.OpenElement(seq++, "tbody");
+
+        foreach (BreakdownRow row in rows)
+        {
+            builder.OpenElement(seq++, "tr");
+            builder.AddAttribute(seq++, "class", row.SmallSample ? "fz-small" : string.Empty);
+            string roi = row.Roi is { } r ? (r * 100).ToString("+0.0;-0.0;0.0", Pt) + "%" : "—";
+            string cls = row.Net > 0 ? "fz-gain" : row.Net < 0 ? "fz-loss" : string.Empty;
+            builder.AddMarkupContent(seq++, $"<td>{System.Net.WebUtility.HtmlEncode(row.Group)}{(row.SmallSample ? " <small>(amostra pequena)</small>" : string.Empty)}</td><td>{row.Count}</td><td>{row.Staked.ToString("N2", Pt)}</td><td class=\"{cls}\">{Signed(row.Net)}</td><td>{roi}</td>");
+            builder.CloseElement();
+        }
+
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.CloseElement();
+    };
 
     private OddsMarket? Market => _marketOdds.All(o => o is > 1) ? OddsMath.Market(_marketOdds.Select(o => o!.Value).ToList()) : null;
 

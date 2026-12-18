@@ -251,3 +251,80 @@ public class BetToolsIntegrationTests
         (await client.DeleteAsync($"/api/bets/transfers/{withdrawal.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 }
+
+public class BankrollSimulatorTests
+{
+    [Fact]
+    public void Run_IsDeterministicForASeed_AndFairBetsKeepTheMedianNearTheStart()
+    {
+        SimulationInput input = new(1000, 2, 2.0, 0.5, 200, 3000, 11);
+
+        SimulationResult a = BankrollSimulator.Run(input);
+        SimulationResult b = BankrollSimulator.Run(input);
+
+        a.MedianFinal.Should().Be(b.MedianFinal);
+        a.MedianFinal.Should().BeInRange(750, 1100);
+        a.P10Final.Should().BeLessThan(a.MedianFinal);
+        a.P90Final.Should().BeGreaterThan(a.MedianFinal);
+        a.Steps[0].Should().Be(0);
+        a.Steps[^1].Should().Be(200);
+        a.MedianPath[0].Should().Be(1000);
+    }
+
+    [Fact]
+    public void Run_WithAHouseEdge_LosesMoreOftenAndRuinGrowsWithBiggerStakes()
+    {
+        SimulationResult small = BankrollSimulator.Run(new SimulationInput(1000, 1, 1.9, 0.5, 300, 2000, 3));
+        SimulationResult big = BankrollSimulator.Run(new SimulationInput(1000, 10, 1.9, 0.5, 300, 2000, 3));
+
+        small.ChanceOfLoss.Should().BeGreaterThan(0.5);
+        big.ChanceOfRuin.Should().BeGreaterThan(small.ChanceOfRuin);
+        big.P95MaxDrawdown.Should().BeGreaterThan(small.P95MaxDrawdown);
+    }
+
+    [Fact]
+    public void Validate_RejectsNonsenseInputs()
+    {
+        BankrollSimulator.Validate(new SimulationInput(1000, 2, 2.0, 0.5, 100)).Should().BeNull();
+        BankrollSimulator.Validate(new SimulationInput(0, 2, 2.0, 0.5, 100)).Should().NotBeNull();
+        BankrollSimulator.Validate(new SimulationInput(1000, 2, 1.0, 0.5, 100)).Should().NotBeNull();
+        BankrollSimulator.Validate(new SimulationInput(1000, 2, 2.0, 1.0, 100)).Should().NotBeNull();
+        BankrollSimulator.Validate(new SimulationInput(1000, 2, 2.0, 0.5, 100000)).Should().NotBeNull();
+    }
+}
+
+public class BetBreakdownTests
+{
+    private static Bet B(string platform, BetKind kind, BetStatus status, double stake, double odds, int copies = 1) => new()
+    {
+        Platform = platform, Kind = kind, Status = status, Stake = stake, Odds = odds, Returned = status == BetStatus.Won ? stake * odds : 0
+    };
+
+    [Fact]
+    public void Calculate_GroupsSettledBetsAndFlagsSmallSamplesWithoutRankingThemFirst()
+    {
+        List<Bet> bets = [];
+        bets.AddRange(Enumerable.Range(0, 25).Select(i => B("Betclic", BetKind.Sports, i % 2 == 0 ? BetStatus.Won : BetStatus.Lost, 10, 1.9)));
+        bets.AddRange(Enumerable.Range(0, 3).Select(_ => B("Solverde", BetKind.Sports, BetStatus.Lost, 10, 3.5)));
+        bets.Add(B("Betclic", BetKind.Sports, BetStatus.Pending, 10, 2));
+
+        BetBreakdown breakdown = BetBreakdownCalculator.Calculate(bets);
+
+        breakdown.ByPlatform.Should().HaveCount(2);
+        breakdown.ByPlatform[0].Group.Should().Be("Betclic");
+        breakdown.ByPlatform[0].Count.Should().Be(25);
+        breakdown.ByPlatform[0].SmallSample.Should().BeFalse();
+        breakdown.ByPlatform[1].Group.Should().Be("Solverde");
+        breakdown.ByPlatform[1].SmallSample.Should().BeTrue();
+        breakdown.ByOdds.Select(r => r.Group).Should().Contain("1,50 a 1,99").And.Contain("3,00 ou mais");
+    }
+
+    [Theory]
+    [InlineData(null, "Sem odds")]
+    [InlineData(1.2, "Até 1,50")]
+    [InlineData(1.5, "1,50 a 1,99")]
+    [InlineData(2.0, "2,00 a 2,99")]
+    [InlineData(5.0, "3,00 ou mais")]
+    public void OddsBand_UsesTheDocumentedBoundaries(double? odds, string expected) =>
+        BetBreakdownCalculator.OddsBand(odds).Should().Be(expected);
+}
