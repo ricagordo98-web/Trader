@@ -12,6 +12,16 @@ else
     {
         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-4">
             Ainda não escreveste o teu plano. Preenche as regras (os valores já vêm com predefinições prudentes), escreve os teus princípios e guarda. A partir daí, cada trade é verificada contra este plano.
+            @if (_plan.Editable)
+            {
+                <div class="mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="_busy" OnClick="ApplySuggestedAsync">Aplicar plano sugerido (swing, 1% de risco)</MudButton>
+                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-1">
+                        Grava o plano com risco 1% por trade, R:R mínimo 1,5, até 2 trades por dia e 3 posições, perda máxima 2% ao dia e 5% à semana, só ações e ETFs.
+                        Também passa o risco da Carteira para 1%. Podes alterar tudo depois.
+                    </MudText>
+                </div>
+            }
         </MudAlert>
     }
     else
@@ -269,6 +279,42 @@ else
         if (!_f.Classes.Add(value))
         {
             _f.Classes.Remove(value);
+        }
+    }
+
+    private async Task ApplySuggestedAsync()
+    {
+        _error = null;
+        _busy = true;
+
+        try
+        {
+            _error = await Api.SavePlanAsync(new SavePlanRequest(SuggestedPlan.Rules, SuggestedPlan.Description, "Plano sugerido inicial", null));
+
+            if (_error is null)
+            {
+                AccountProfile profile = await Api.GetAccountAsync();
+
+                if (profile.RiskPercent > SuggestedPlan.RiskPercent)
+                {
+                    _error = await Api.SaveAccountAsync(profile with { RiskPercent = SuggestedPlan.RiskPercent });
+                }
+            }
+
+            if (_error is null)
+            {
+                Snackbar.Add("Plano sugerido aplicado e risco da Carteira a 1%.", Severity.Success);
+                await LoadAsync();
+                await OnSaved.InvokeAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível guardar. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

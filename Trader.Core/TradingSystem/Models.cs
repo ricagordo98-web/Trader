@@ -347,3 +347,29 @@ public sealed record SetupBacktestResult(
     int SymbolsTested,
     double CostR,
     string Verdict);
+
+public static class SuggestedPlan
+{
+    public const double RiskPercent = 1;
+
+    public const string Description =
+        "Swing em ações e ETFs reais, sem alavancagem, com risco fixo de 1% por trade. Só entro com stop definido e R:R mínimo de 1,5. " +
+        "Não entro perto de resultados de empresas nem de macro forte, não recupero perdas e paro ao atingir os limites do plano. " +
+        "Primeiro 30 trades em papel, depois 50 com risco reduzido, e só então risco normal.";
+
+    public static TradingRules Rules { get; } = new()
+    {
+        RiskPercent = RiskPercent,
+        MinRewardRisk = 1.5,
+        MaxTradesPerDay = 2,
+        MaxOpenPositions = 3,
+        MaxDailyLossPercent = 2,
+        MaxWeeklyLossPercent = 5,
+        MaxConsecutiveLosses = 3,
+        CooldownHours = 24,
+        EarningsBlackoutHours = 48,
+        AvoidHighImpactMacro = true,
+        MacroBlackoutHours = 12,
+        AllowedAssetClasses = [AssetClass.Stock, AssetClass.Etf]
+    };
+}

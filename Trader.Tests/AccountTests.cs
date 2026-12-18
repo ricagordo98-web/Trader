@@ -77,6 +77,43 @@ public class AccountRulesTests
         AccountRules.Suggested.Should().AllSatisfy(r => TradingAccountValidator.Validate(r).Should().BeEmpty());
 }
 
+public class SuggestedPlanTests
+{
+    [Fact]
+    public void Rules_AreValidAndCautious()
+    {
+        TradingRules rules = SuggestedPlan.Rules;
+
+        rules.RiskPercent.Should().Be(1);
+        rules.MaxDailyLossPercent.Should().BeLessThan(rules.MaxWeeklyLossPercent);
+        rules.AllowedAssetClasses.Should().BeEquivalentTo([AssetClass.Stock, AssetClass.Etf]);
+        SuggestedPlan.Description.Length.Should().BeLessThan(4000);
+    }
+
+    [Fact]
+    public async Task SavePlan_WithSuggestedRules_RoundTripsThroughTheApi()
+    {
+        await using TraderFactory factory = new();
+        HttpClient client = await SignIn(factory, "owner@example.com");
+
+        (await client.PutAsJsonAsync("/api/system-trading/plan", new SavePlanRequest(SuggestedPlan.Rules, SuggestedPlan.Description, "Plano sugerido inicial", null))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        TradingPlanDto plan = (await client.GetFromJsonAsync<TradingPlanDto>("/api/system-trading/plan"))!;
+        plan.Exists.Should().BeTrue();
+        plan.Rules.MaxTradesPerDay.Should().Be(2);
+        plan.Rules.AllowedAssetClasses.Should().BeEquivalentTo([AssetClass.Stock, AssetClass.Etf]);
+    }
+
+    private static async Task<HttpClient> SignIn(TraderFactory factory, string email)
+    {
+        HttpClient client = factory.CreateClient();
+        (await client.PostAsJsonAsync("/api/auth/register", new { email, password = "Str0ng!Passw0rd" })).EnsureSuccessStatusCode();
+        string token = (await (await client.PostAsJsonAsync("/api/auth/login", new { email, password = "Str0ng!Passw0rd" })).Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+}
+
 public class AccountIntegrationTests
 {
     private const string Password = "Str0ng!Passw0rd";
