@@ -119,7 +119,8 @@ public sealed record BetSummary(
     double MonthStaked,
     double MonthNet,
     int LosingStreak,
-    IReadOnlyList<KindSummary> ByKind);
+    IReadOnlyList<KindSummary> ByKind,
+    double MonthPendingStaked = 0);
 
 public enum BetDeleteResult
 {
@@ -167,7 +168,8 @@ public static class BetCalculator
             MonthStaked(bets, now, zone),
             MonthNet(bets, now, zone),
             LosingStreak(bets),
-            bets.GroupBy(b => b.Kind).Select(g => new KindSummary(g.Key, g.Count(), g.Where(b => b.Status != BetStatus.Void).Sum(b => b.Stake), g.Sum(b => Net(b) ?? 0))).ToList());
+            bets.GroupBy(b => b.Kind).Select(g => new KindSummary(g.Key, g.Count(), g.Where(b => b.Status != BetStatus.Void).Sum(b => b.Stake), g.Sum(b => Net(b) ?? 0))).ToList(),
+            MonthPendingStaked(bets, now, zone));
     }
 
     public static double MonthStaked(IEnumerable<Bet> bets, DateTimeOffset now, TimeZoneInfo zone) =>
