@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Trader.Core.Abstractions;
 using Trader.Core.Bets;
+using Trader.Infrastructure.Bets;
 
 namespace Trader.Web.Endpoints;
 
@@ -60,6 +61,9 @@ public static class BetsEndpoints
                 ? Results.Problem(title: "O texto é demasiado grande (máximo 2 MB).", statusCode: StatusCodes.Status413PayloadTooLarge)
                 : Results.Ok(await service.ImportAsync(text, cancellationToken));
         });
+
+        draws.MapPost("/sync", async (EuroMillionsSyncService sync, CancellationToken cancellationToken) =>
+            Results.Ok(await sync.SyncAsync(cancellationToken)));
 
         draws.MapPost("/draws", async (AddDrawRequest request, IEuroMillionsService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.AddAsync(request, cancellationToken)));

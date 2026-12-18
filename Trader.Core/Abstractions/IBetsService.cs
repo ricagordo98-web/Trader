@@ -25,5 +25,7 @@ public interface IEuroMillionsService
 
     Task<DrawImportResult> AddAsync(AddDrawRequest request, CancellationToken cancellationToken);
 
+    Task<DrawImportResult> AddManyAsync(IReadOnlyList<EuroMillionsDrawDto> draws, CancellationToken cancellationToken);
+
     Task<bool> DeleteAsync(DateOnly date, CancellationToken cancellationToken);
 }

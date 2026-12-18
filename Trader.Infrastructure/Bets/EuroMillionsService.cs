@@ -34,6 +34,12 @@ public sealed class EuroMillionsService(TraderDbContext dbContext) : IEuroMillio
         return new DrawImportResult(added, duplicates, []);
     }
 
+    public async Task<DrawImportResult> AddManyAsync(IReadOnlyList<EuroMillionsDrawDto> draws, CancellationToken cancellationToken)
+    {
+        (int added, int duplicates) = await StoreAsync(draws, cancellationToken);
+        return new DrawImportResult(added, duplicates, []);
+    }
+
     public async Task<bool> DeleteAsync(DateOnly date, CancellationToken cancellationToken) =>
         await dbContext.EuroMillionsDraws.Where(d => d.Date == date).ExecuteDeleteAsync(cancellationToken) > 0;
 

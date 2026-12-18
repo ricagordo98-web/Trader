@@ -85,6 +85,15 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICorePlanService, CorePlanService>();
         services.AddScoped<IBetsService, BetsService>();
         services.AddScoped<IEuroMillionsService, EuroMillionsService>();
+        services.AddHttpClient<IEuroMillionsArchive, EuroMillionsArchiveClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.euro-millions.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddOptions<EuroMillionsSyncOptions>();
+        services.AddScoped<EuroMillionsSyncService>();
+        services.AddHostedService<EuroMillionsSyncWorker>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();
