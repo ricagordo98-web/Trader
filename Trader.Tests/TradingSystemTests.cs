@@ -393,6 +393,24 @@ public class SystemStatisticsTests
 
 public class SetupBacktesterTests
 {
+    [Fact]
+    public void Run_WhenABarGapsThroughTheStop_ExitsAtTheOpenNotAtTheStop()
+    {
+        List<Candle> candles = Candles(400, i => 100 + i * 0.1).ToList();
+        int signalBar = 250;
+        double high = candles.Skip(signalBar - 20).Take(20).Max(c => c.High);
+        candles[signalBar] = candles[signalBar] with { Close = high + 1, High = high + 1.2 };
+        double entry = candles[signalBar + 1].Open;
+        candles[signalBar + 2] = candles[signalBar + 2] with { Open = entry - 30, High = entry - 29, Low = entry - 31, Close = entry - 30 };
+
+        IReadOnlyList<SetupBacktestTrade> trades = SetupBacktester.Run("X", candles, new SetupStrategy { Entry = SetupEntryRule.Breakout, Lookback = 20, StopAtr = 1.5, TargetR = 2, MaxBars = 15 }, 0);
+
+        SetupBacktestTrade trade = trades.First(t => t.EntryTime == candles[signalBar + 1].Time);
+        trade.Exit.Should().BeApproximately(entry - 30, 1e-9);
+        trade.R.Should().BeLessThan(-1);
+        trade.Risk.Should().BeGreaterThan(0);
+    }
+
     private static List<Candle> Candles(int count, Func<int, double> close)
     {
         DateTimeOffset start = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);

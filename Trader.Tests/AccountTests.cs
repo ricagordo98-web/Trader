@@ -104,6 +104,24 @@ public class SuggestedPlanTests
         plan.Rules.AllowedAssetClasses.Should().BeEquivalentTo([AssetClass.Stock, AssetClass.Etf]);
     }
 
+    [Fact]
+    public async Task SuggestedPlan_WithoutAnySetup_StillLetsADemoSystemTradeInsideTheRules()
+    {
+        await using TraderFactory factory = new();
+        HttpClient client = await SignIn(factory, "owner@example.com");
+        (await client.PutAsJsonAsync("/api/system-trading/plan", new SavePlanRequest(SuggestedPlan.Rules, SuggestedPlan.Description, "Plano sugerido inicial", null))).EnsureSuccessStatusCode();
+        TradingAccountDto demo = (await (await client.PostAsJsonAsync("/api/accounts", new SaveTradingAccountRequest("XTB Demo", "XTB", AccountPurpose.Intraday, true, "EUR", 10_000))).Content.ReadFromJsonAsync<TradingAccountDto>())!;
+        OpenTradeRequest trade = new("AAPL", TradeDirection.Buy, DateTimeOffset.UtcNow.AddMinutes(-5), 100, 1, 98, 106, 1, 0, "XTB", string.Empty, null, demo.Id);
+
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/system-trading/trades", new SystemTradeRequest(trade, null, SuggestedPlan.Rules.Checklist, null, null, null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        SystemTradeResult result = (await response.Content.ReadFromJsonAsync<SystemTradeResult>())!;
+        result.Trade!.AccountId.Should().Be(demo.Id);
+        TradeRecordDto record = (await client.GetFromJsonAsync<TradeRecordDto>($"/api/system-trading/records/{result.Trade.Id}"))!;
+        record.RuleBreaks.Should().Be(0);
+    }
+
     private static async Task<HttpClient> SignIn(TraderFactory factory, string email)
     {
         HttpClient client = factory.CreateClient();

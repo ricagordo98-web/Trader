@@ -338,7 +338,7 @@ public sealed record SystemPerformance(
 
 public sealed record SetupBacktestRequest(IReadOnlyList<string>? Symbols, int Years = 5);
 
-public sealed record SetupBacktestTrade(string Symbol, TradeDirection Direction, DateTimeOffset EntryTime, double Entry, double Exit, double R);
+public sealed record SetupBacktestTrade(string Symbol, TradeDirection Direction, DateTimeOffset EntryTime, double Entry, double Exit, double R, double Risk = 0);
 
 public sealed record SetupBacktestResult(
     PerformanceGroup Result,
@@ -354,6 +354,7 @@ public static class SuggestedPlan
 
     public const string Description =
         "Swing em ações e ETFs reais, sem alavancagem, com risco fixo de 1% por trade. Só entro com stop definido e R:R mínimo de 1,5. " +
+        "Ainda não tenho nenhum setup provado: até haver evidência, as trades de swing fazem-se só em papel (conta demo). " +
         "Não entro perto de resultados de empresas nem de macro forte, não recupero perdas e paro ao atingir os limites do plano. " +
         "Primeiro 30 trades em papel, depois 50 com risco reduzido, e só então risco normal.";
 
@@ -361,6 +362,7 @@ public static class SuggestedPlan
     {
         RiskPercent = RiskPercent,
         MinRewardRisk = 1.5,
+        RequireSetup = false,
         MaxTradesPerDay = 2,
         MaxOpenPositions = 3,
         MaxDailyLossPercent = 2,
