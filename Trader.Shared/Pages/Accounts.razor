@@ -8,16 +8,12 @@
 <PageTitle>Contas · Financer</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
-    <div class="d-flex align-center flex-wrap gap-3 mb-1">
-        <MudText Typo="Typo.h4">Contas</MudText>
-        <MudSpacer />
-        <MudSwitch T="bool" Value="_showArchived" ValueChanged="ToggleArchivedAsync" Label="Mostrar arquivadas" Color="Color.Primary" />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">Nova conta</MudButton>
-    </div>
-    <MudText Typo="Typo.body2" Class="symbol-name mb-4">
-        Uma conta por plataforma e por tipo de trading: o dinheiro do longo prazo não se mistura com o das trades. Cada trade da <MudLink Href="/journal" Typo="Typo.body2">Carteira</MudLink> fica ligada a uma conta.
-        O risco por trade e os limites de perda continuam no perfil da Carteira e no <MudLink Href="/system" Typo="Typo.body2">teu sistema</MudLink>.
-    </MudText>
+    <PageHeader Eyebrow="Operar" Title="Contas" Subtitle="Uma conta por plataforma e por tipo de trading: o dinheiro do longo prazo não se mistura com o das trades. Cada trade da Carteira fica ligada a uma conta.">
+        <Actions>
+            <MudSwitch T="bool" Value="_showArchived" ValueChanged="ToggleArchivedAsync" Label="Mostrar arquivadas" Color="Color.Primary" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">Nova conta</MudButton>
+        </Actions>
+    </PageHeader>
 
     @if (_error is not null)
     {
@@ -34,53 +30,53 @@
 
     @if (_accounts is null)
     {
-        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="160px" />
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-lg" />
     }
     else if (_accounts.Count == 0)
     {
-        <MudPaper Elevation="0" Outlined="true" Class="pa-6">
-            <MudText Typo="Typo.h6" Class="mb-2">Ainda não tens contas</MudText>
-            <MudText Typo="Typo.body2" Class="mb-3">Sugestão para começar com ~500 €:</MudText>
-            <ul class="mb-4">
-                @foreach (SaveTradingAccountRequest suggested in AccountRules.Suggested)
-                {
-                    <li><MudText Typo="Typo.body2"><b>@suggested.Name</b> · @AccountPurposes.Label(suggested.Purpose) · @(suggested.IsDemo ? "demo" : "real") · @Money(suggested.StartingCapital, suggested.Currency)</MudText></li>
-                }
-            </ul>
-            <div class="d-flex gap-2 flex-wrap">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="CreateSuggestedAsync">Criar estas contas</MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="@(() => EditAsync(null))">Criar à mão</MudButton>
-            </div>
-        </MudPaper>
+        <SectionCard>
+            <EmptyState Icon="@Icons.Material.Outlined.AccountBalance" Title="Ainda não tens contas"
+                        Text="Começa com a divisão que combinámos para ~500 €: Trading 212 para o longo prazo (400 €), XTB para swing (100 €) e uma conta demo para treinar intraday.">
+                <Actions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="CreateSuggestedAsync">Criar as três contas sugeridas</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => EditAsync(null))">Criar à mão</MudButton>
+                </Actions>
+            </EmptyState>
+        </SectionCard>
     }
     else
     {
-        <MudGrid Spacing="3">
-            @foreach (TradingAccountDto account in _accounts)
+        <div class="fz-cards">
+            @for (int i = 0; i < _accounts.Count; i++)
             {
-                <MudItem xs="12" sm="6" lg="4">
-                    <MudPaper Elevation="0" Outlined="true" Class="pa-4" Style="@(account.Archived ? "opacity:.6" : null)">
-                        <div class="d-flex align-center gap-2 mb-1">
-                            <MudText Typo="Typo.h6">@account.Name</MudText>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0">@AccountPurposes.Label(account.Purpose)</MudChip>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(account.IsDemo ? Color.Info : Color.Warning)" Class="ma-0">@(account.IsDemo ? "DEMO" : "REAL")</MudChip>
-                            <MudSpacer />
+                TradingAccountDto account = _accounts[i];
+                <article class="@($"fz-acct fz-rise{(account.Archived ? " archived" : string.Empty)}")" style="@($"--i:{i}")">
+                    <div class="fz-acct-top">
+                        <div>
+                            <div class="fz-acct-name">@account.Name</div>
+                            <div class="fz-acct-meta">@account.Platform · @AccountPurposes.Label(account.Purpose)</div>
+                        </div>
+                        <span class="@($"fz-pill {(account.IsDemo ? "demo" : "real")}")">@(account.IsDemo ? "DEMO" : "REAL")</span>
+                    </div>
+                    <div class="fz-acct-balance fz-figure">@Money(account.Summary.Balance, account.Currency)</div>
+                    <div class="@($"fz-acct-pnl {PnlClass(account.Summary.RealizedPnl)}")">@SignedMoney(account.Summary.RealizedPnl, account.Currency) realizado · começou com @Money(account.StartingCapital, account.Currency)</div>
+                    <div class="fz-acct-stats">
+                        <div><span>Hoje</span><b class="@PnlClass(account.Summary.TodayPnl)">@SignedMoney(account.Summary.TodayPnl, account.Currency)</b></div>
+                        <div><span>Abertas</span><b>@account.Summary.OpenTrades</b></div>
+                        <div><span>Fechadas</span><b>@account.Summary.ClosedTrades</b></div>
+                        <div><span>R médio</span><b>@(account.Summary.AverageR is { } r ? r.ToString("+0.00;-0.00;0.00", Pt) : "—")</b></div>
+                    </div>
+                    <div class="fz-acct-actions">
+                        <MudLink Href="@($"/journal?account={account.Id}")" Typo="Typo.body2">Ver trades desta conta</MudLink>
+                        <span>
                             <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@($"Editar {account.Name}")" OnClick="@(() => EditAsync(account))" />
                             <MudIconButton Icon="@(account.Archived ? Icons.Material.Filled.Unarchive : Icons.Material.Filled.Archive)" Size="Size.Small"
                                            aria-label="@(account.Archived ? $"Reativar {account.Name}" : $"Arquivar {account.Name}")" OnClick="@(() => ArchiveAsync(account))" />
-                        </div>
-                        <MudText Typo="Typo.caption" Class="symbol-name">@account.Platform · começou com @Money(account.StartingCapital, account.Currency)</MudText>
-                        <MudText Typo="Typo.h5" Class="mt-2">@Money(account.Summary.Balance, account.Currency)</MudText>
-                        <MudText Typo="Typo.body2" Color="@PnlColor(account.Summary.RealizedPnl)">@SignedMoney(account.Summary.RealizedPnl, account.Currency) realizado</MudText>
-                        <MudText Typo="Typo.caption" Class="symbol-name d-block mt-1">
-                            Hoje @SignedMoney(account.Summary.TodayPnl, account.Currency) · @account.Summary.OpenTrades abertas · @account.Summary.ClosedTrades fechadas
-                            @(account.Summary.AverageR is { } r ? $" · R médio {r.ToString("+0.00;-0.00;0.00", Pt)}" : string.Empty)
-                        </MudText>
-                        <MudLink Href="@($"/journal?account={account.Id}")" Typo="Typo.caption" Class="d-block mt-2">Ver trades desta conta</MudLink>
-                    </MudPaper>
-                </MudItem>
+                        </span>
+                    </div>
+                </article>
             }
-        </MudGrid>
+        </div>
     }
 </MudContainer>
 
@@ -173,9 +169,9 @@
 
     private static string Money(double value, string currency) => $"{value.ToString("N2", Pt)} {currency}";
 
-    private static string SignedMoney(double value, string currency) => $"{value.ToString("+#,##0.00;-#,##0.00;0,00", Pt)} {currency}";
+    private static string SignedMoney(double value, string currency) => $"{value.ToString("+#,##0.00;-#,##0.00;0.00", Pt)} {currency}";
 
-    private static Color PnlColor(double value) => value > 0 ? Color.Success : value < 0 ? Color.Error : Color.Default;
+    private static string PnlClass(double value) => value > 0 ? "fz-gain" : value < 0 ? "fz-loss" : string.Empty;
 
     public void Dispose()
     {

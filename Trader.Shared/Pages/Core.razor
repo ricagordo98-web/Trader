@@ -8,11 +8,8 @@
 <PageTitle>Longo prazo · Financer</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
-    <MudText Typo="Typo.h4" Class="mb-1">Longo prazo</MudText>
-    <MudText Typo="Typo.body2" Class="symbol-name mb-4">
-        O núcleo do teu dinheiro: comprar ETFs largos e baratos todos os meses e deixar o tempo trabalhar. Sem previsões e sem tentar adivinhar o momento: a única decisão é a divisão que defines e a regularidade.
-        As ideias de trading ativo ficam na conta de swing; esta conta fica à parte.
-    </MudText>
+    <PageHeader Eyebrow="Operar" Title="Longo prazo"
+                Subtitle="O núcleo do teu dinheiro: comprar ETFs largos e baratos todos os meses e deixar o tempo trabalhar. Sem previsões e sem tentar adivinhar o momento: a única decisão é a divisão que defines e a regularidade." />
 
     @if (_error is not null)
     {
@@ -26,10 +23,22 @@
         </MudAlert>
     }
 
+    @{
+        double invested = _holdings.Sum(h => h.Cost);
+        double current = _holdings.Sum(h => ValueOf(h) ?? h.Cost);
+        double result = current - invested;
+    }
+    <div class="fz-tiles">
+        <StatTile Index="0" Label="Investido" Value="@Money(invested)" Sub="@($"{_holdings.Count} {(_holdings.Count == 1 ? "ativo" : "ativos")} em carteira")" />
+        <StatTile Index="1" Label="Valor atual" Value="@Money(current)" Sub="ao último preço conhecido" />
+        <StatTile Index="2" Label="Resultado" Value="@(invested > 0 ? result.ToString("+#,##0.00;-#,##0.00;0.00", Pt) + " " + _currency : "—")" Tone="@(invested > 0 ? StatTile.ToneOf(result) : StatTone.Neutral)"
+                  Sub="@(invested > 0 ? ((current / invested - 1) * 100).ToString("+0.0;-0.0;0.0", Pt) + "% sobre o investido" : "sem compras registadas")" />
+        <StatTile Index="3" Label="Contribuição mensal" Value="@Money(_savedPlan.MonthlyContribution)" Tone="StatTone.Accent" Sub="@(_savedPlan.Targets.Count == 0 ? "ainda sem plano" : string.Join(" · ", _savedPlan.Targets.Select(t => $"{t.Symbol} {t.Percent.ToString("0.#", Pt)}%")))" />
+    </div>
+
     <MudGrid Spacing="3">
         <MudItem xs="12" lg="5">
-            <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">O meu plano</MudText>
+            <SectionCard Title="O meu plano" Subtitle="Poucos ETFs, diversificados e baratos. Para a maioria das pessoas, um só ETF mundial chega." Index="4">
                 <MudNumericField T="double" @bind-Value="_contribution" Label="Contribuição mensal" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Class="mb-3" />
 
                 @for (int i = 0; i < _targets.Count; i++)
@@ -42,7 +51,7 @@
                     </div>
                 }
 
-                <div class="d-flex align-center flex-wrap gap-2">
+                <div class="d-flex align-center flex-wrap gap-2 mt-3">
                     <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _targets.Add(new TargetRow()))">Adicionar ativo</MudButton>
                     @if (_targets.Count == 0 && _symbols.Contains("VWCE.DE"))
                     {
@@ -52,22 +61,19 @@
                     <MudText Typo="Typo.caption" Color="@(Math.Abs(_targets.Sum(t => t.Percent) - 100) < 0.01 || _targets.Count == 0 ? Color.Default : Color.Error)">Total @_targets.Sum(t => t.Percent).ToString("0.##", Pt)%</MudText>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SavePlanAsync">Guardar plano</MudButton>
                 </div>
-                <MudText Typo="Typo.caption" Class="symbol-name d-block mt-2">
-                    Escolhe poucos ETFs, diversificados e baratos. Para a maioria das pessoas, um só ETF mundial chega. Confirma na tua corretora que o ETF está disponível e sem comissões.
-                </MudText>
-            </MudPaper>
+                <MudText Typo="Typo.caption" Class="symbol-name d-block mt-3">Confirma na tua corretora que o ETF está disponível e sem comissões.</MudText>
+            </SectionCard>
         </MudItem>
 
         <MudItem xs="12" lg="7">
-            <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">O que comprar este mês</MudText>
+            <SectionCard Title="O que comprar este mês" Subtitle="Compra primeiro o que está abaixo do alvo e nunca vende." Index="5">
                 @if (_savedPlan.Targets.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">Guarda um plano para veres a divisão desta contribuição.</MudText>
+                    <EmptyState Icon="@Icons.Material.Outlined.Savings" Title="Guarda um plano primeiro" Text="Com o plano guardado, vês aqui como dividir a contribuição deste mês." />
                 }
                 else
                 {
-                    <MudNumericField T="double" @bind-Value="_thisMonth" Label="Contribuição deste mês" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:220px" Class="mb-2" />
+                    <MudNumericField T="double" @bind-Value="_thisMonth" Label="Contribuição deste mês" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:240px" Class="mb-3" />
                     <MudTable Items="Suggestion" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="CoreBuyLine">
                         <HeaderContent>
                             <MudTh>Ativo</MudTh>
@@ -77,27 +83,24 @@
                         </HeaderContent>
                         <RowTemplate>
                             <MudTd><SymbolLabel Symbol="@context.Symbol" /></MudTd>
-                            <MudTd Style="text-align:right">@Money(context.Amount)</MudTd>
+                            <MudTd Style="text-align:right"><span class="fz-figure">@Money(context.Amount)</span></MudTd>
                             <MudTd Style="text-align:right">@(context.Quantity?.ToString("0.####", Pt) ?? "—")</MudTd>
                             <MudTd Style="text-align:right">
                                 @if (context.Amount > 0 && _accounts.Count > 0)
                                 {
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => RegisterAsync(context))">Registar compra</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => RegisterAsync(context))">Registar compra</MudButton>
                                 }
                             </MudTd>
                         </RowTemplate>
                     </MudTable>
-                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-2">
-                        Compra primeiro o que está abaixo do alvo e nunca vende. As unidades usam o último preço conhecido; na corretora o preço pode ser diferente.
-                    </MudText>
+                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-3">As unidades usam o último preço conhecido; na corretora o preço pode ser diferente.</MudText>
                 }
-            </MudPaper>
+            </SectionCard>
 
-            <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">O que tenho</MudText>
+            <SectionCard Title="O que tenho" Index="6" Flush="true">
                 @if (_holdings.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">Ainda não há compras registadas nas contas de longo prazo.</MudText>
+                    <EmptyState Icon="@Icons.Material.Outlined.Inventory2" Title="Ainda sem compras" Text="Quando registares a primeira compra numa conta de longo prazo, aparece aqui com o resultado e o peso contra o alvo." />
                 }
                 else
                 {
@@ -118,30 +121,23 @@
                             <MudTd Style="text-align:right">@Money(context.Cost)</MudTd>
                             <MudTd Style="text-align:right">@(value is { } val ? Money(val) : "—")</MudTd>
                             <MudTd Style="text-align:right">
-                                @if (value is { } current)
+                                @if (value is { } now)
                                 {
-                                    <MudText Typo="Typo.body2" Color="@(current >= context.Cost ? Color.Success : Color.Error)">@((current - context.Cost).ToString("+#,##0.00;-#,##0.00;0,00", Pt)) (@(((current / context.Cost - 1) * 100).ToString("+0.0;-0.0;0.0", Pt))%)</MudText>
+                                    <span class="@(now >= context.Cost ? "fz-gain" : "fz-loss")">@((now - context.Cost).ToString("+#,##0.00;-#,##0.00;0.00", Pt)) (@(((now / context.Cost - 1) * 100).ToString("+0.0;-0.0;0.0", Pt))%)</span>
                                 }
                             </MudTd>
                             <MudTd Style="text-align:right">@(weight is { } w ? $"{w.ToString("0.#", Pt)}%" : "—") / @(Target(context.Symbol) is { } t ? $"{t.Percent.ToString("0.#", Pt)}%" : "fora do plano")</MudTd>
                         </RowTemplate>
-                        <FooterContent>
-                            <MudTd><b>Total</b></MudTd>
-                            <MudTd Style="text-align:right"><b>@Money(_holdings.Sum(h => h.Cost))</b></MudTd>
-                            <MudTd Style="text-align:right"><b>@Money(_holdings.Sum(h => ValueOf(h) ?? h.Cost))</b></MudTd>
-                            <MudTd></MudTd>
-                            <MudTd></MudTd>
-                        </FooterContent>
                     </MudTable>
                 }
-            </MudPaper>
+            </SectionCard>
         </MudItem>
     </MudGrid>
 
-    <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mt-4">
-        O que os nossos testes mostraram: nenhuma rotação de ETFs bateu o SPY em retorno (só reduziu quedas), e regras de swing simples não deram margem depois de custos.
-        Por isso o núcleo é simples: regular, diversificado e barato. Mais detalhe em <MudLink Href="/rotation" Typo="Typo.caption">Laboratório → Rotação de ETFs</MudLink>.
-    </MudAlert>
+    <div class="fz-note mt-2">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <div><strong>O que os nossos testes mostraram:</strong> nenhuma rotação de ETFs bateu o SPY em retorno (só reduziu quedas), e regras de swing simples não deram margem depois de custos. Por isso o núcleo é simples: regular, diversificado e barato. Mais detalhe em <MudLink Href="/rotation" Typo="Typo.body2">Laboratório → Rotação de ETFs</MudLink>.</div>
+    </div>
 </MudContainer>
 
 @code {

@@ -1,0 +1,22 @@
+<div class="fz-empty">
+    <div class="fz-empty-icon"><MudIcon Icon="@Icon" Size="Size.Large" /></div>
+    <div class="fz-empty-title">@Title</div>
+    @if (!string.IsNullOrWhiteSpace(Text))
+    {
+        <div class="fz-empty-text">@Text</div>
+    }
+    @if (Actions is not null)
+    {
+        <div class="fz-empty-actions">@Actions</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Inbox;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

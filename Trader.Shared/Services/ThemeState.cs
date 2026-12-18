@@ -16,11 +16,11 @@ public sealed class ThemeState
 
     public static readonly IReadOnlyList<AccentOption> Accents =
     [
-        new("blue", "Azul", "#4C8DFF", "#2563EB"),
-        new("violet", "Violeta", "#A78BFA", "#7C3AED"),
-        new("teal", "Turquesa", "#2DD4BF", "#0D9488"),
-        new("amber", "Âmbar", "#FBBF24", "#D97706"),
-        new("rose", "Rosa", "#FB7185", "#E11D48")
+        new("brass", "Latão", "#D4B06A", "#8A5F12"),
+        new("emerald", "Esmeralda", "#4FC9A0", "#0E7A5F"),
+        new("sapphire", "Safira", "#7BA6F7", "#2457C5"),
+        new("plum", "Ameixa", "#B79CF0", "#6A45C0"),
+        new("coral", "Coral", "#F0897A", "#C0402F")
     ];
 
     private bool _isDark = true;

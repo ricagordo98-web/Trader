@@ -1,0 +1,34 @@
+<div class="@($"fz-tile fz-rise{ToneClass}")" style="@($"--i:{Index}")">
+    <div class="fz-tile-label">@Label</div>
+    <div class="fz-tile-value">@Value</div>
+    @if (!string.IsNullOrWhiteSpace(Sub))
+    {
+        <div class="fz-tile-sub">@Sub</div>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+
+    [Parameter] public string? Sub { get; set; }
+
+    [Parameter] public StatTone Tone { get; set; }
+
+    [Parameter] public int Index { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string ToneClass => Tone switch
+    {
+        StatTone.Positive => " fz-tone-positive",
+        StatTone.Negative => " fz-tone-negative",
+        StatTone.Warning => " fz-tone-warning",
+        StatTone.Accent => " fz-tone-accent",
+        _ => string.Empty
+    };
+
+    public static StatTone ToneOf(double value) => value > 0 ? StatTone.Positive : value < 0 ? StatTone.Negative : StatTone.Neutral;
+}

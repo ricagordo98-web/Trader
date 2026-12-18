@@ -37,7 +37,7 @@ h1:focus {
     text-align: start;
 }
 
-html, body { font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+html, body { font-family: 'Instrument Sans', 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
 .trader-brand { font-weight: 800; letter-spacing: .18em; }
 .trader-appbar { border-bottom: 1px solid var(--mud-palette-lines-default); }
 .trader-drawer { border-right: 1px solid var(--mud-palette-lines-default); }

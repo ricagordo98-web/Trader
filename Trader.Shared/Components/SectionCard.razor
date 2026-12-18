@@ -1,0 +1,37 @@
+<section class="@($"fz-card fz-rise {Class}")" style="@($"--i:{Index}")">
+    @if (!string.IsNullOrWhiteSpace(Title) || Actions is not null)
+    {
+        <div class="fz-card-head">
+            <div>
+                <h2 class="fz-card-title">@Title</h2>
+                @if (!string.IsNullOrWhiteSpace(Subtitle))
+                {
+                    <p class="fz-card-sub">@Subtitle</p>
+                }
+            </div>
+            @if (Actions is not null)
+            {
+                <div>@Actions</div>
+            }
+        </div>
+    }
+    <div class="@(Flush ? "fz-card-body flush" : "fz-card-body")">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+
+    [Parameter] public string? Subtitle { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string Class { get; set; } = string.Empty;
+
+    [Parameter] public bool Flush { get; set; }
+
+    [Parameter] public int Index { get; set; }
+}

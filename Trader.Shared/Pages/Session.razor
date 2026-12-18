@@ -8,14 +8,13 @@
 
 <PageTitle>Hoje · Financer</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.False" Class="pa-4 page-fade">
-    <div class="d-flex align-center flex-wrap gap-3 mb-1">
-        <MudText Typo="Typo.h4">Hoje</MudText>
-        <MudSpacer />
-        <MudText Typo="Typo.caption" Class="symbol-name">Atualiza sozinho a cada 30 s · @(_updated is { } at ? $"última leitura {at.ToLocalTime():HH:mm:ss}" : "a carregar…")</MudText>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">Atualizar</MudButton>
-    </div>
-    <MudText Typo="Typo.body2" Class="symbol-name mb-3">O teu dia num só ecrã: as tuas contas, se o teu sistema te deixa operar, mercados abertos, eventos que aí vêm, o que se está a mexer e as tuas trades.</MudText>
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="@Today()" Title="Hoje" Subtitle="O teu dia num só ecrã: as tuas contas, se o teu sistema te deixa operar, os mercados, os eventos que aí vêm e as tuas trades.">
+        <Actions>
+            <MudText Typo="Typo.caption" Class="symbol-name">@(_updated is { } at ? $"Atualizado às {at.ToLocalTime():HH:mm:ss}" : "A carregar…")</MudText>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">Atualizar</MudButton>
+        </Actions>
+    </PageHeader>
 
     @if (_error is not null)
     {
@@ -31,19 +30,19 @@
     {
         @if (!system.PlanExists)
         {
-            <MudAlert Severity="Severity.Warning" Class="mb-3">
+            <MudAlert Severity="Severity.Warning" Class="mb-4">
                 Ainda não tens um plano de trading escrito. Antes de arriscar dinheiro real, define-o em <MudLink Href="/system" Typo="Typo.body2">O meu sistema</MudLink>.
             </MudAlert>
         }
         else if (!system.CanTrade)
         {
-            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-3">
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4">
                 O teu sistema não te deixa abrir trades agora: @string.Join(" ", system.Blockers) <MudLink Href="/system" Color="Color.Inherit" Underline="Underline.Always">Ver sistema</MudLink>
             </MudAlert>
         }
         else
         {
-            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-4">
                 Podes operar hoje · @system.TradesToday de @system.MaxTradesPerDay trades · @system.OpenPositions de @system.MaxOpenPositions posições · fase @SystemStatistics.PhaseLabel(system.Phase.Phase)
             </MudAlert>
         }
@@ -51,26 +50,19 @@
 
     @if (_accounts.Count > 0)
     {
-        <div class="d-flex flex-wrap gap-3 mb-3">
-            @foreach (TradingAccountDto account in _accounts)
+        <div class="fz-tiles">
+            @for (int i = 0; i < _accounts.Count; i++)
             {
-                <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="min-width:200px;flex:1 1 200px">
-                    <div class="d-flex align-center gap-2">
-                        <MudText Typo="Typo.subtitle2">@account.Name</MudText>
-                        <MudSpacer />
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@AccountPurposes.Label(account.Purpose)@(account.IsDemo ? " · demo" : string.Empty)</MudChip>
-                    </div>
-                    <MudText Typo="Typo.h6">@account.Summary.Balance.ToString("N2", Pt) @account.Currency</MudText>
-                    <MudText Typo="Typo.caption" Class="symbol-name">
-                        hoje <span style="@($"color:var(--mud-palette-{(account.Summary.TodayPnl > 0 ? "success" : account.Summary.TodayPnl < 0 ? "error" : "text-secondary")})")">@account.Summary.TodayPnl.ToString("+#,##0.00;-#,##0.00;0,00", Pt)</span> · @account.Summary.OpenTrades abertas
-                    </MudText>
-                </MudPaper>
+                TradingAccountDto account = _accounts[i];
+                <StatTile Index="i" Label="@($"{account.Name} · {AccountPurposes.Label(account.Purpose)}")" Value="@($"{account.Summary.Balance.ToString("N2", Pt)} {account.Currency}")"
+                          Tone="@(account.Summary.TodayPnl == 0 ? StatTone.Neutral : StatTile.ToneOf(account.Summary.TodayPnl))"
+                          Sub="@($"Hoje {account.Summary.TodayPnl.ToString("+#,##0.00;-#,##0.00;0.00", Pt)} · {account.Summary.OpenTrades} abertas · {(account.IsDemo ? "demo" : "real")}")" />
             }
         </div>
     }
     else if (_accountsLoaded)
     {
-        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
             Separa o teu dinheiro por plataforma e tipo de trading (longo prazo, swing, intraday): <MudLink Href="/accounts" Typo="Typo.body2">cria as tuas contas</MudLink>.
         </MudAlert>
     }
@@ -93,7 +85,7 @@
     <MudGrid Spacing="3">
         <MudItem xs="12" lg="4">
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Próximos eventos</MudText>
+                <h2 class="fz-card-title mb-3">Próximos eventos</h2>
                 @if (_upcoming.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem eventos com hora conhecida nas próximas 24 h.</MudText>
@@ -113,7 +105,7 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2"><GlossaryTerm Key="halt">Suspensões de negociação</GlossaryTerm> (EUA)</MudText>
+                <h2 class="fz-card-title mb-3"><GlossaryTerm Key="halt">Suspensões de negociação</GlossaryTerm> (EUA)</h2>
                 @if (_halts.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Nenhuma suspensão nas últimas 12 h.</MudText>
@@ -132,7 +124,7 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">As minhas trades abertas</MudText>
+                <h2 class="fz-card-title mb-3">As minhas trades abertas</h2>
                 @if (_trades.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem trades abertas na carteira.</MudText>
@@ -194,7 +186,7 @@
 
         <MudItem xs="12" lg="4">
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Eventos do radar (últimas horas)</MudText>
+                <h2 class="fz-card-title mb-3">Eventos do radar (últimas horas)</h2>
                 @if (_events.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem eventos recentes.</MudText>
@@ -217,7 +209,7 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-1">Sinais do modelo (@_suggestions.Count)</MudText>
+                <h2 class="fz-card-title mb-2">Sinais do modelo (@_suggestions.Count)</h2>
                 <div class="d-flex flex-wrap gap-1 mb-2">
                     <EvidenceBadge Label="Swing" Report="_swingEvidence" />
                     <EvidenceBadge Label="Intraday" Report="_intradayEvidence" />
@@ -348,6 +340,12 @@
         InstrumentQuote quote = _quotes.FirstOrDefault(q => q.Symbol == symbol) ?? new InstrumentQuote(symbol, name, AssetClass.Stock, "USD", null, null, null, []);
         DialogParameters<ChartDialog> parameters = new() { { x => x.Quote, quote } };
         return DialogService.ShowAsync<ChartDialog>(symbol, parameters, new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true });
+    }
+
+    private static string Today()
+    {
+        string text = DateTime.Now.ToString("dddd, d 'de' MMMM", Pt);
+        return char.ToUpper(text[0], Pt) + text[1..];
     }
 
     private static string Countdown(DateTimeOffset time) =>
