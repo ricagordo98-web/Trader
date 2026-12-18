@@ -1,0 +1,56 @@
+@using System.Globalization
+
+@if (Report is { } report)
+{
+    <MudTooltip>
+        <ChildContent>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@Tone(report.Verdict.Level)" Icon="@Icons.Material.Filled.Science" Class="ma-0">
+                @Label: @Title(report.Verdict.Level)
+            </MudChip>
+        </ChildContent>
+        <TooltipContent>
+            <div style="max-width:360px;text-align:left">
+                <MudText Typo="Typo.body2"><b>@report.Verdict.Title</b></MudText>
+                @if (report.Closed > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="d-block">
+                        @report.Closed sugestões fechadas · R médio @report.AverageR.ToString("+0.00;-0.00;0.00", Pt) depois de custos
+                        @if ((report.ClusteredAverageRCi ?? report.AverageRCi) is { } ci)
+                        {
+                            <span> (95%: @ci.Low.ToString("+0.00;-0.00;0.00", Pt) a @ci.High.ToString("+0.00;-0.00;0.00", Pt))</span>
+                        }
+                    </MudText>
+                }
+                @foreach (string reason in report.Verdict.Reasons.Take(3))
+                {
+                    <MudText Typo="Typo.caption" Class="d-block">• @reason</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="d-block mt-1">Detalhe em Ideias → Fiabilidade.</MudText>
+            </div>
+        </TooltipContent>
+    </MudTooltip>
+}
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public ModelReliabilityReport? Report { get; set; }
+
+    public static string Title(ReliabilityLevel level) => level switch
+    {
+        ReliabilityLevel.High => "vantagem provável",
+        ReliabilityLevel.Moderate => "provável, amostra curta",
+        ReliabilityLevel.NoEdge => "sem vantagem",
+        _ => "por provar"
+    };
+
+    private static Color Tone(ReliabilityLevel level) => level switch
+    {
+        ReliabilityLevel.High => Color.Success,
+        ReliabilityLevel.Moderate => Color.Info,
+        ReliabilityLevel.NoEdge => Color.Error,
+        _ => Color.Warning
+    };
+}

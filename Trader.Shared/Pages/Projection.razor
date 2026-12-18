@@ -130,7 +130,7 @@
                 @if (projection.TrackedSuggestionId is not null)
                 {
                     <MudText Typo="Typo.caption" Class="symbol-name d-block">
-                        @(projection.AlreadyTracked ? "Já há uma projeção deste ativo em avaliação" : "Registada para avaliação"): o servidor compara estes alvos com o preço real e o resultado entra em Predição → Fiabilidade (variante "Projeção"), sem aparecer nas tuas sugestões.
+                        @(projection.AlreadyTracked ? "Já há uma projeção deste ativo em avaliação" : "Registada para avaliação"): o servidor compara estes alvos com o preço real e o resultado entra em Ideias → Fiabilidade (variante "Projeção"), sem aparecer nas tuas sugestões.
                     </MudText>
                 }
                 <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.FactCheck" Class="mt-1" Href="@AnalysisLink(projection, plan)">Analisar esta trade</MudButton>

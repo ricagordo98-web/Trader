@@ -1,3 +1,4 @@
+@page "/"
 @page "/session"
 @using System.Globalization
 @using Trader.Core.Intraday
@@ -5,16 +6,16 @@
 @inject TraderApiClient Api
 @inject IDialogService DialogService
 
-<PageTitle>Sessão · Trader</PageTitle>
+<PageTitle>Hoje · Trader</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.False" Class="pa-4 page-fade">
     <div class="d-flex align-center flex-wrap gap-3 mb-1">
-        <MudText Typo="Typo.h4">Sessão</MudText>
+        <MudText Typo="Typo.h4">Hoje</MudText>
         <MudSpacer />
         <MudText Typo="Typo.caption" Class="symbol-name">Atualiza sozinho a cada 30 s · @(_updated is { } at ? $"última leitura {at.ToLocalTime():HH:mm:ss}" : "a carregar…")</MudText>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">Atualizar</MudButton>
     </div>
-    <MudText Typo="Typo.body2" Class="symbol-name mb-3">O essencial do dia de negociação num só ecrã: mercados abertos, eventos que aí vêm, o que se está a mexer, as tuas ideias e as tuas trades.</MudText>
+    <MudText Typo="Typo.body2" Class="symbol-name mb-3">O teu dia num só ecrã: as tuas contas, se o teu sistema te deixa operar, mercados abertos, eventos que aí vêm, o que se está a mexer e as tuas trades.</MudText>
 
     @if (_error is not null)
     {
@@ -24,6 +25,54 @@
     @if (_riskWarning is not null)
     {
         <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-3">@_riskWarning</MudAlert>
+    }
+
+    @if (_system is { } system)
+    {
+        @if (!system.PlanExists)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">
+                Ainda não tens um plano de trading escrito. Antes de arriscar dinheiro real, define-o em <MudLink Href="/system" Typo="Typo.body2">O meu sistema</MudLink>.
+            </MudAlert>
+        }
+        else if (!system.CanTrade)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-3">
+                O teu sistema não te deixa abrir trades agora: @string.Join(" ", system.Blockers) <MudLink Href="/system" Color="Color.Inherit" Underline="Underline.Always">Ver sistema</MudLink>
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">
+                Podes operar hoje · @system.TradesToday de @system.MaxTradesPerDay trades · @system.OpenPositions de @system.MaxOpenPositions posições · fase @SystemStatistics.PhaseLabel(system.Phase.Phase)
+            </MudAlert>
+        }
+    }
+
+    @if (_accounts.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-3 mb-3">
+            @foreach (TradingAccountDto account in _accounts)
+            {
+                <MudPaper Elevation="0" Outlined="true" Class="pa-3" Style="min-width:200px;flex:1 1 200px">
+                    <div class="d-flex align-center gap-2">
+                        <MudText Typo="Typo.subtitle2">@account.Name</MudText>
+                        <MudSpacer />
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">@AccountPurposes.Label(account.Purpose)@(account.IsDemo ? " · demo" : string.Empty)</MudChip>
+                    </div>
+                    <MudText Typo="Typo.h6">@account.Summary.Balance.ToString("N2", Pt) @account.Currency</MudText>
+                    <MudText Typo="Typo.caption" Class="symbol-name">
+                        hoje <span style="@($"color:var(--mud-palette-{(account.Summary.TodayPnl > 0 ? "success" : account.Summary.TodayPnl < 0 ? "error" : "text-secondary")})")">@account.Summary.TodayPnl.ToString("+#,##0.00;-#,##0.00;0,00", Pt)</span> · @account.Summary.OpenTrades abertas
+                    </MudText>
+                </MudPaper>
+            }
+        </div>
+    }
+    else if (_accountsLoaded)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            Separa o teu dinheiro por plataforma e tipo de trading (longo prazo, swing, intraday): <MudLink Href="/accounts" Typo="Typo.body2">cria as tuas contas</MudLink>.
+        </MudAlert>
     }
 
     <div class="session-sessions mb-3">
@@ -168,7 +217,11 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Sugestões ativas (@_suggestions.Count)</MudText>
+                <MudText Typo="Typo.subtitle1" Class="mb-1">Sinais do modelo (@_suggestions.Count)</MudText>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <EvidenceBadge Label="Swing" Report="_swingEvidence" />
+                    <EvidenceBadge Label="Intraday" Report="_intradayEvidence" />
+                </div>
                 @if (_suggestions.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem sugestões abertas.</MudText>
@@ -179,7 +232,7 @@
                     double? price = _prices.GetValueOrDefault(suggestion.Symbol);
                     <MudLink Href="@($"/prediction?suggestion={suggestion.Id}")" Underline="Underline.None" Class="d-block py-1">
                         <div class="d-flex align-center gap-2">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(suggestion.Direction == TradeDirection.Buy ? Color.Success : Color.Error)" Class="ma-0">@(suggestion.Direction == TradeDirection.Buy ? "COMPRAR" : "VENDER")</MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(suggestion.Direction == TradeDirection.Buy ? Color.Success : Color.Error)" Class="ma-0">@(suggestion.Direction == TradeDirection.Buy ? "sinal compra" : "sinal venda")</MudChip>
                             <MudText Typo="Typo.body2"><SymbolLabel Symbol="@suggestion.Symbol" Name="@suggestion.Name" /></MudText>
                             @if (suggestion.Horizon == SuggestionHorizon.Intraday)
                             {
@@ -211,6 +264,12 @@
     private Dictionary<string, double?> _prices = [];
     private Dictionary<string, CompanyProfile> _profiles = [];
     private IReadOnlyList<InstrumentQuote> _quotes = [];
+    private IReadOnlyList<TradingAccountDto> _accounts = [];
+    private bool _accountsLoaded;
+    private SystemStatus? _system;
+    private ModelReliabilityReport? _swingEvidence;
+    private ModelReliabilityReport? _intradayEvidence;
+    private DateTimeOffset _evidenceLoadedAt;
     private string? _error;
     private string? _riskWarning;
     private DateTimeOffset? _updated;
@@ -254,6 +313,16 @@
             _suggestions = (await Api.GetSuggestionsAsync(null, true, 30, _cts.Token)).OrderByDescending(s => s.Confidence).Take(8).ToList();
             _trades = (await Api.GetTradesAsync(TradeStatus.Open, _cts.Token)).ToList();
             _riskWarning = (await Api.GetDailyRiskAsync(_cts.Token))?.Message;
+            _accounts = await Api.GetTradingAccountsAsync(false, _cts.Token);
+            _accountsLoaded = true;
+            _system = await Api.GetSystemStatusAsync(_cts.Token);
+
+            if (DateTimeOffset.UtcNow - _evidenceLoadedAt > TimeSpan.FromMinutes(30))
+            {
+                _swingEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Swing, _cts.Token);
+                _intradayEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Intraday, _cts.Token);
+                _evidenceLoadedAt = DateTimeOffset.UtcNow;
+            }
             _quotes = await Api.GetInstrumentsAsync(_cts.Token, native: true);
             _prices = _quotes.ToDictionary(q => q.Symbol, q => q.Price);
 

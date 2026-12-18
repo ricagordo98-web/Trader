@@ -6,11 +6,11 @@
 @inject IDialogService DialogService
 @inject IJSRuntime JS
 
-<PageTitle>Predição · Trader</PageTitle>
+<PageTitle>Ideias · Trader</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6">
     <div class="d-flex align-center flex-wrap gap-3 mb-1">
-        <MudText Typo="Typo.h4">Predição</MudText>
+        <MudText Typo="Typo.h4">Ideias</MudText>
         <MudSpacer />
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="_refreshing" OnClick="RefreshAsync">
             @(_refreshing ? "A calcular…" : "Recalcular agora")
@@ -38,6 +38,13 @@
 
     <MudTabs Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="_tab">
         <MudTabPanel Text="@($"Sugestões ({_open.Count(s => !s.IsShadow)})")">
+            <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                <div class="d-flex align-center flex-wrap gap-2">
+                    <MudText Typo="Typo.body2">Sinais do modelo, não certezas. Só passam a ideias de trade quando o histórico real os provar.</MudText>
+                    <EvidenceBadge Label="Swing" Report="_swingEvidence" />
+                    <EvidenceBadge Label="Intraday" Report="_intradayEvidence" />
+                </div>
+            </MudAlert>
             <div class="d-flex align-center flex-wrap gap-3 mb-3">
                 <MudTextField T="string" @bind-Value="_query" Immediate="true" Placeholder="Pesquisar ativo" Variant="Variant.Outlined" Margin="Margin.Dense"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Style="max-width:240px" />
@@ -518,6 +525,8 @@
     private static readonly TimeSpan RadarPollInterval = TimeSpan.FromSeconds(30);
 
     private readonly CancellationTokenSource _cts = new();
+    private ModelReliabilityReport? _swingEvidence;
+    private ModelReliabilityReport? _intradayEvidence;
     private string _horizonKey = HorizonAll;
     private RadarSnapshot _radar = new(DateTimeOffset.MinValue, 0, [], []);
     private bool _scanning;
@@ -652,6 +661,19 @@
         await LoadAsync();
         await ApplyDeepLinkAsync();
         _ = PollRadarAsync();
+        await LoadEvidenceAsync();
+    }
+
+    private async Task LoadEvidenceAsync()
+    {
+        try
+        {
+            _swingEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Swing, _cts.Token);
+            _intradayEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Intraday, _cts.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+        }
     }
 
     private async Task OnHorizonChangedAsync(string? key)

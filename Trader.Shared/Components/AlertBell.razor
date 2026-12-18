@@ -67,9 +67,9 @@
             AddCount(lines, market.Count(a => a.Kind == AlertKind.NewSuggestion), "sugestão nova", "sugestões novas", "/prediction", AlertKind.NewSuggestion);
             AddCount(lines, market.Count(a => a.Kind is AlertKind.TakeProfit or AlertKind.StopLoss or AlertKind.Expired), "sugestão fechada", "sugestões fechadas", "/prediction", AlertKind.TakeProfit);
             AddCount(lines, market.Count(a => a.Kind == AlertKind.Radar), "movimento no radar", "movimentos no radar", "/prediction?tab=radar", AlertKind.Radar);
-            AddCount(lines, market.Count(a => a.Kind == AlertKind.Halt), "suspensão de negociação", "suspensões de negociação", "/session", AlertKind.Halt);
+            AddCount(lines, market.Count(a => a.Kind == AlertKind.Halt), "suspensão de negociação", "suspensões de negociação", "/", AlertKind.Halt);
             AddCount(lines, market.Count(a => a.Kind == AlertKind.Calendar), "evento no calendário", "eventos no calendário", "/calendar", AlertKind.Calendar);
-            AddCount(lines, market.Count(a => a.Kind == AlertKind.DailySummary), "resumo do dia", "resumos do dia", "/", AlertKind.DailySummary);
+            AddCount(lines, market.Count(a => a.Kind == AlertKind.DailySummary), "resumo do dia", "resumos do dia", "/news", AlertKind.DailySummary);
 
             return lines;
         }

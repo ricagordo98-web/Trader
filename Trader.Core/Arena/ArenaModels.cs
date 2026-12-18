@@ -78,7 +78,7 @@ public static class ArenaBots
         new(Rsi, "Reversão de RSI", "Compra quando o RSI sai da zona de sobrevenda (30) e vende quando sai da sobrecompra (70).", ArenaBotKind.Setup, SetupEntryRule.RsiReversal),
         new(MovingAverageCross, "Cruzamento de médias", "Compra quando a média de 20 dias cruza acima da de 50 (e vende no cruzamento inverso).", ArenaBotKind.Setup, SetupEntryRule.MovingAverageCross),
         new(Momentum, "Momentum 12-1", "No início de cada mês segue a direção do retorno dos últimos 12 meses (sem o último). Stop largo a 3 ATR, sem alvo, sai ao fim de 21 dias.", ArenaBotKind.Momentum, StopAtr: 3, TargetAtr: null, MaxBars: 21),
-        new(Model, "Segue o modelo", "Faz as sugestões swing da Predição, com o stop e o alvo que o modelo propõe.", ArenaBotKind.ModelFollower),
+        new(Model, "Segue o modelo", "Faz as sugestões swing das Ideias, com o stop e o alvo que o modelo propõe.", ArenaBotKind.ModelFollower),
         new(LlmFilter, "LLM filtro", "Recebe os sinais dos robôs de regras e o modelo local decide se aceita cada um, com justificação.", ArenaBotKind.LlmFilter),
         new(LlmFree, "LLM livre", "Uma vez por dia o modelo local vê os 10 ativos que mais se mexeram e escolhe ele próprio as trades, o stop e o alvo.", ArenaBotKind.LlmFree)
     ];

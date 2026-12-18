@@ -47,7 +47,7 @@ public class GlossaryTests
 
     [Fact]
     public void Tour_LinksOnlyToExistingRoutes() =>
-        HelpContent.Tour.Where(s => s.Link is not null).Select(s => s.Link).Should().OnlyContain(l => new[] { "/", "/trading", "/charts", "/prediction", "/journal", "/help" }.Contains(l));
+        HelpContent.Tour.Where(s => s.Link is not null).Select(s => s.Link).Should().OnlyContain(l => new[] { "/", "/news", "/trading", "/charts", "/prediction", "/journal", "/accounts", "/help" }.Contains(l));
 }
 
 public class HowToReadTests
