@@ -2,42 +2,47 @@
 
 @if (Stats.Count > 0)
 {
-    <svg class="fz-freq" viewBox="0 0 @Width @Height" role="img" aria-label="@AriaLabel" preserveAspectRatio="none">
-        <rect x="@Left" y="@Y(Math.Min(Top, Expected + 2 * Sigma))" width="@(Width - Left - 6)" height="@(Y(Math.Max(0, Expected - 2 * Sigma)) - Y(Math.Min(Top, Expected + 2 * Sigma)))" class="fz-freq-band" />
-        @foreach (double tick in Ticks)
-        {
-            <line x1="@Left" x2="@(Width - 6)" y1="@Y(tick)" y2="@Y(tick)" class="fz-freq-grid" />
-            @:<text x="@(Left - 6)" y="@(Y(tick) + 3.5)" class="fz-freq-axis" text-anchor="end">@tick.ToString("0", Pt)</text>
-        }
-        <line x1="@Left" x2="@(Width - 6)" y1="@Y(Expected)" y2="@Y(Expected)" class="fz-freq-expected" />
-        <text x="@(Width - 8)" y="@(Y(Expected) - 5)" class="fz-freq-axis" text-anchor="end">esperado ≈ @Expected.ToString("0", Pt)</text>
-
-        @for (int i = 0; i < Stats.Count; i++)
-        {
-            FrequencyStat stat = Stats[i];
-            double x = Left + i * Slot;
-            double top = Y(stat.Count);
-            <g>
-                <title>@Label(stat)</title>
-                <rect x="@(x + Slot * 0.19)" y="@top" width="@(Slot * 0.62)" height="@(Math.Max(0, Y(0) - top))" rx="2.5" class="fz-freq-bar" />
-                <rect x="@x" y="@Top" width="@Slot" height="@(Y(0) - Top)" class="fz-freq-hit" />
-            </g>
-            @if (stat.Value == 1 || stat.Value % LabelEvery == 0)
+    <div class="fz-plot-wrap" role="img" aria-label="@AriaLabel">
+        <div class="fz-plot">
+            <svg viewBox="0 0 @Width @Height" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="0" y="@Y(Math.Min(Max, Expected + 2 * Sigma))" width="@Width" height="@(Y(Math.Max(0, Expected - 2 * Sigma)) - Y(Math.Min(Max, Expected + 2 * Sigma)))" class="fz-freq-band" />
+                @foreach (double tick in Ticks)
+                {
+                    <line x1="0" x2="@Width" y1="@Y(tick)" y2="@Y(tick)" class="fz-freq-grid" />
+                }
+                <line x1="0" x2="@Width" y1="@Y(Expected)" y2="@Y(Expected)" class="fz-freq-expected" />
+                @for (int i = 0; i < Stats.Count; i++)
+                {
+                    FrequencyStat stat = Stats[i];
+                    double x = i * Slot;
+                    <g>
+                        <title>@Label(stat)</title>
+                        <rect x="@(x + Slot * 0.19)" y="@Y(stat.Count)" width="@(Slot * 0.62)" height="@(Math.Max(0, Y(0) - Y(stat.Count)))" rx="2" class="fz-freq-bar" />
+                        <rect x="@x" y="0" width="@Slot" height="@Height" class="fz-freq-hit" />
+                    </g>
+                }
+            </svg>
+            @foreach (double tick in Ticks)
             {
-                @:<text x="@(x + Slot / 2)" y="@(Height - 5)" class="fz-freq-axis" text-anchor="middle">@stat.Value</text>
+                <span class="fz-plot-y" style="top:@Pct(Y(tick), Height)%">@tick.ToString("0", Pt)</span>
             }
-        }
-    </svg>
+            <span class="fz-plot-note" style="top:@Pct(Y(Expected), Height)%">esperado ≈ @Expected.ToString("0", Pt)</span>
+        </div>
+        <div class="fz-plot-xs">
+            @foreach (FrequencyStat stat in Stats.Where(s => s.Value == 1 || s.Value % LabelEvery == 0))
+            {
+                <span style="left:@Pct((stat.Value - 0.5) * Slot, Width)%">@stat.Value</span>
+            }
+        </div>
+    </div>
 }
 
 @code {
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
 
     private const double Width = 1000;
-    private const double Height = 230;
-    private const double Left = 34;
-    private const double Top = 12;
-    private const double Bottom = 26;
+    private const double Height = 200;
+    private const double PlotTop = 6;
 
     [Parameter, EditorRequired] public IReadOnlyList<FrequencyStat> Stats { get; set; } = [];
 
@@ -47,13 +52,15 @@
 
     private double Expected => Stats.Count == 0 ? 0 : Stats[0].Expected;
 
-    private double Slot => (Width - Left - 6) / Math.Max(1, Stats.Count);
+    private double Slot => Width / Math.Max(1, Stats.Count);
 
     private int LabelEvery => Stats.Count > 20 ? 5 : 1;
 
     private double Max => Math.Max(Stats.Count == 0 ? 1 : Stats.Max(s => s.Count), Expected + 2 * Sigma) * 1.1;
 
-    private double Y(double value) => Top + (Height - Top - Bottom) * (1 - Math.Clamp(value / Max, 0, 1));
+    private double Y(double value) => PlotTop + (Height - PlotTop - 1) * (1 - Math.Clamp(value / Max, 0, 1));
+
+    private static string Pct(double value, double total) => (value / total * 100).ToString("0.###", CultureInfo.InvariantCulture);
 
     private IEnumerable<double> Ticks
     {

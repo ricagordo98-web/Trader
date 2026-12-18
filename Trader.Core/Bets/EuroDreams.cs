@@ -157,7 +157,7 @@ public static class EuroDreamsStats
         IReadOnlyList<FrequencyStat> numbers = Frequencies(draws, d => d.Numbers, 40, draws.Count * 6.0 / 40);
         IReadOnlyList<FrequencyStat> dreams = Frequencies(draws, d => [d.Dream], 5, draws.Count / 5.0);
 
-        return new EuroDreamsStatsDto(draws.Count, draws.Min(d => d.Date), draws.Max(d => d.Date), numbers, Test(numbers, draws.Count, 39), dreams, Test(dreams, draws.Count, 4));
+        return new EuroDreamsStatsDto(draws.Count, draws.Min(d => d.Date), draws.Max(d => d.Date), numbers, Test(numbers, draws.Count, 40, 6), dreams, Test(dreams, draws.Count, 5, 1));
     }
 
     private static List<FrequencyStat> Frequencies(IReadOnlyList<EuroDreamsDrawDto> draws, Func<EuroDreamsDrawDto, IReadOnlyList<int>> pick, int max, double expected) =>
@@ -169,14 +169,15 @@ public static class EuroDreamsStats
             })
             .ToList();
 
-    private static UniformityTest? Test(IReadOnlyList<FrequencyStat> stats, int draws, int degreesOfFreedom)
+    private static UniformityTest? Test(IReadOnlyList<FrequencyStat> stats, int draws, int pool, int picksPerDraw)
     {
         if (draws < MinDrawsForTest)
         {
             return null;
         }
 
-        double chi = stats.Sum(s => (s.Count - s.Expected) * (s.Count - s.Expected) / s.Expected);
+        int degreesOfFreedom = pool - 1;
+        double chi = ChiSquare.Statistic(stats, pool, picksPerDraw);
         double p = ChiSquare.UpperTail(chi, degreesOfFreedom);
         string reading = p >= 0.05
             ? "Compatível com um sorteio justo: as diferenças entre números são as que o acaso produz."

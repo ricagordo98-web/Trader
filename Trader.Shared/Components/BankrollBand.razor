@@ -3,21 +3,27 @@
 @if (Result is { } r && r.Steps.Count > 1)
 {
     <div class="fz-sim">
-        <svg viewBox="0 0 @W @H" role="img" aria-label="Simulação da banca: faixa entre os percentis 10 e 90 e mediana" preserveAspectRatio="none">
-            <rect x="@L" y="@T" width="@(W - L - 8)" height="@(H - T - B)" class="fz-sim-frame" />
-            @foreach (double tick in Ticks)
-            {
-                <line x1="@L" x2="@(W - 8)" y1="@Y(tick)" y2="@Y(tick)" class="fz-freq-grid" />
-                @:<text x="@(L - 6)" y="@(Y(tick) + 3.5)" class="fz-freq-axis" text-anchor="end">@tick.ToString("0", Pt)</text>
-            }
-            <line x1="@L" x2="@(W - 8)" y1="@Y(Start)" y2="@Y(Start)" class="fz-freq-expected" />
-            <polygon points="@Band(r)" class="fz-sim-band" />
-            <polyline points="@Line(r.P10Path, r.Steps)" class="fz-sim-edge" />
-            <polyline points="@Line(r.P90Path, r.Steps)" class="fz-sim-edge" />
-            <polyline points="@Line(r.MedianPath, r.Steps)" class="fz-sim-median" />
-            <text x="@(L + 6)" y="@(T + 14)" class="fz-sim-tag">SIMULAÇÃO</text>
-            <text x="@(W - 8)" y="@(H - 6)" class="fz-freq-axis" text-anchor="end">@r.Steps[^1] apostas</text>
-        </svg>
+        <div class="fz-plot-wrap wide" role="img" aria-label="Simulação da banca: faixa entre os percentis 10 e 90 e mediana">
+            <div class="fz-plot">
+                <svg viewBox="0 0 @W @H" preserveAspectRatio="none" aria-hidden="true">
+                    @foreach (double tick in Ticks)
+                    {
+                        <line x1="0" x2="@W" y1="@Y(tick)" y2="@Y(tick)" class="fz-freq-grid" />
+                    }
+                    <line x1="0" x2="@W" y1="@Y(Start)" y2="@Y(Start)" class="fz-freq-expected" />
+                    <polygon points="@Band(r)" class="fz-sim-band" />
+                    <polyline points="@Line(r.P10Path, r.Steps)" class="fz-sim-edge" />
+                    <polyline points="@Line(r.P90Path, r.Steps)" class="fz-sim-edge" />
+                    <polyline points="@Line(r.MedianPath, r.Steps)" class="fz-sim-median" />
+                </svg>
+                @foreach (double tick in Ticks)
+                {
+                    <span class="fz-plot-y" style="top:@Pct(Y(tick), H)%">@tick.ToString("0", Pt)</span>
+                }
+                <span class="fz-plot-tag">SIMULAÇÃO</span>
+            </div>
+            <div class="fz-plot-xs"><span style="left:100%; transform:translateX(-100%)">@r.Steps[^1] apostas</span></div>
+        </div>
         <div class="fz-sim-legend"><span class="m"></span> mediana <span class="b"></span> do melhor para o pior em 80% dos casos (percentis 10 a 90) <span class="d"></span> banca inicial</div>
     </div>
 }
@@ -26,10 +32,8 @@
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
 
     private const double W = 700;
-    private const double H = 240;
-    private const double L = 46;
-    private const double T = 10;
-    private const double B = 22;
+    private const double H = 200;
+    private const double T = 8;
 
     [Parameter] public SimulationResult? Result { get; set; }
 
@@ -39,19 +43,18 @@
 
     private double Min => Result is null ? 0 : Math.Min(Start * 0.95, Result.P10Path.Min()) * 0.95;
 
-    private double Y(double v) => T + (H - T - B) * (1 - (Math.Clamp(v, Min, Max) - Min) / Math.Max(1e-9, Max - Min));
+    private double Y(double v) => T + (H - T - 1) * (1 - (Math.Clamp(v, Min, Max) - Min) / Math.Max(1e-9, Max - Min));
 
-    private double X(int step, IReadOnlyList<int> steps) => L + (W - L - 8) * step / Math.Max(1, steps[^1]);
+    private double X(int step, IReadOnlyList<int> steps) => W * step / Math.Max(1, steps[^1]);
 
-    private string Line(IReadOnlyList<double> path, IReadOnlyList<int> steps) =>
-        string.Join(' ', path.Select((v, i) => $"{X(steps[i], steps).ToString("0.#", CultureInfo.InvariantCulture)},{Y(v).ToString("0.#", CultureInfo.InvariantCulture)}"));
+    private static string Pct(double value, double total) => (value / total * 100).ToString("0.###", CultureInfo.InvariantCulture);
 
-    private string Band(SimulationResult r)
-    {
-        IEnumerable<string> top = r.P90Path.Select((v, i) => $"{X(r.Steps[i], r.Steps).ToString("0.#", CultureInfo.InvariantCulture)},{Y(v).ToString("0.#", CultureInfo.InvariantCulture)}");
-        IEnumerable<string> bottom = r.P10Path.Select((v, i) => $"{X(r.Steps[i], r.Steps).ToString("0.#", CultureInfo.InvariantCulture)},{Y(v).ToString("0.#", CultureInfo.InvariantCulture)}").Reverse();
-        return string.Join(' ', top.Concat(bottom));
-    }
+    private static string Pair(double x, double y) => $"{x.ToString("0.#", CultureInfo.InvariantCulture)},{y.ToString("0.#", CultureInfo.InvariantCulture)}";
+
+    private string Line(IReadOnlyList<double> path, IReadOnlyList<int> steps) => string.Join(' ', path.Select((v, i) => Pair(X(steps[i], steps), Y(v))));
+
+    private string Band(SimulationResult r) =>
+        string.Join(' ', r.P90Path.Select((v, i) => Pair(X(r.Steps[i], r.Steps), Y(v))).Concat(r.P10Path.Select((v, i) => Pair(X(r.Steps[i], r.Steps), Y(v))).Reverse()));
 
     private IEnumerable<double> Ticks
     {

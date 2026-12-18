@@ -293,3 +293,48 @@ public class BetsIntegrationTests
         (await client.GetFromJsonAsync<EuroMillionsStatsDto>("/api/euromillions/stats"))!.Draws.Should().Be(2);
     }
 }
+
+public class FairnessTestCalibrationTests
+{
+    [Fact]
+    public void CorrectedStatistic_OnFairEuroMillionsHistories_AveragesItsDegreesOfFreedom()
+    {
+        Random random = new(2026);
+        List<double> numbers = [];
+        List<double> stars = [];
+
+        for (int history = 0; history < 150; history++)
+        {
+            List<EuroMillionsDrawDto> draws = Enumerable.Range(0, 600)
+                .Select(i =>
+                {
+                    (int[] n, int[] s) = EuroMillionsOdds.RandomTicket(random);
+                    return new EuroMillionsDrawDto(new DateOnly(2017, 1, 3).AddDays(i * 7), n, s);
+                })
+                .ToList();
+            EuroMillionsStatsDto stats = EuroMillionsStats.Calculate(draws);
+            numbers.Add(stats.NumbersTest!.ChiSquare);
+            stars.Add(stats.StarsTest!.ChiSquare);
+        }
+
+        numbers.Average().Should().BeApproximately(49, 49 * 0.06);
+        stars.Average().Should().BeApproximately(11, 11 * 0.08);
+    }
+
+    [Fact]
+    public void CorrectedStatistic_OnFairEuroDreamsHistories_AveragesItsDegreesOfFreedom()
+    {
+        Random random = new(99);
+        List<double> numbers = [];
+
+        for (int history = 0; history < 150; history++)
+        {
+            List<EuroDreamsDrawDto> draws = Enumerable.Range(0, 400)
+                .Select(i => new EuroDreamsDrawDto(new DateOnly(2024, 1, 1).AddDays(i * 7), Enumerable.Range(1, 40).OrderBy(_ => random.Next()).Take(6).Order().ToArray(), random.Next(1, 6)))
+                .ToList();
+            numbers.Add(EuroDreamsStats.Calculate(draws).NumbersTest!.ChiSquare);
+        }
+
+        numbers.Average().Should().BeApproximately(39, 39 * 0.06);
+    }
+}

@@ -183,22 +183,32 @@ body::after {
 .fz-acct-stats b { font-weight: 600; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fz-acct-actions { display: flex; justify-content: space-between; align-items: center; }
 
-/* ---- charts: one series, thin marks, quiet grid ---- */
-.fz-freq { width: 100%; height: 230px; display: block; overflow: visible; }
+/* ---- charts: one series, thin marks, quiet grid. Shapes live in a stretched SVG, every label is HTML so text is never distorted. ---- */
+.fz-plot-wrap { position: relative; padding: 0 0 22px 34px; }
+.fz-plot-wrap.wide { padding-left: 44px; }
+.fz-plot { position: relative; height: 200px; }
+.fz-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .fz-freq-bar { fill: var(--mud-palette-primary); opacity: .82; transition: opacity .15s ease; }
-.fz-freq g:hover .fz-freq-bar { opacity: 1; }
+.fz-plot svg g:hover .fz-freq-bar { opacity: 1; }
 .fz-freq-hit { fill: transparent; }
 .fz-freq-band { fill: var(--mud-palette-text-secondary); opacity: .09; }
 .fz-freq-grid { stroke: var(--fz-line); stroke-width: 1; opacity: .8; vector-effect: non-scaling-stroke; }
 .fz-freq-expected { stroke: var(--mud-palette-text-secondary); stroke-width: 1.2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-.fz-freq-axis { fill: var(--mud-palette-text-secondary); font-size: 10.5px; font-family: var(--fz-body); }
-.fz-interval { max-width: 640px; }
-.fz-interval svg { width: 100%; height: 64px; display: block; overflow: visible; }
-.fz-interval-track { stroke: var(--fz-line); stroke-width: 2; stroke-linecap: round; }
-.fz-interval-zero { stroke: var(--mud-palette-text-secondary); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.fz-interval-range { fill: var(--mud-palette-primary); opacity: .35; }
-.fz-interval-dot { fill: var(--mud-palette-primary); stroke: var(--mud-palette-surface); stroke-width: 2.5; }
-.fz-interval-label { fill: var(--mud-palette-text-secondary); font-size: 11px; font-family: var(--fz-body); }
+.fz-plot-y, .fz-plot-note, .fz-plot-xs span, .fz-plot-tag { position: absolute; font-size: .68rem; line-height: 1; color: var(--mud-palette-text-secondary); font-family: var(--fz-body); white-space: nowrap; pointer-events: none; }
+.fz-plot-y { left: -34px; width: 28px; text-align: right; transform: translateY(-50%); }
+.fz-plot-wrap.wide .fz-plot-y { left: -44px; width: 38px; }
+.fz-plot-note { right: 4px; transform: translateY(-135%); }
+.fz-plot-tag { left: 8px; top: 8px; font-weight: 700; letter-spacing: .16em; }
+.fz-plot-xs { position: absolute; left: 34px; right: 0; bottom: 0; height: 16px; }
+.fz-plot-wrap.wide .fz-plot-xs { left: 44px; }
+.fz-plot-xs span { transform: translateX(-50%); top: 3px; }
+.fz-ival { max-width: 640px; }
+.fz-ival-track { position: relative; height: 56px; margin: 0 10px; }
+.fz-ival-track::before { content: ''; position: absolute; left: 0; right: 0; top: 24px; height: 2px; border-radius: 2px; background: var(--fz-line); }
+.fz-ival-zero { position: absolute; top: 10px; height: 30px; border-left: 1.2px dashed var(--mud-palette-text-secondary); }
+.fz-ival-zerolabel { position: absolute; top: 42px; transform: translateX(-50%); font-size: .7rem; color: var(--mud-palette-text-secondary); }
+.fz-ival-range { position: absolute; top: 19px; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--mud-palette-primary) 38%, transparent); }
+.fz-ival-dot { position: absolute; top: 18px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--mud-palette-primary); box-shadow: 0 0 0 2.5px var(--mud-palette-surface); }
 .fz-interval-values { display: flex; justify-content: space-between; margin-top: 4px; font-size: .85rem; color: var(--mud-palette-text-secondary); }
 .fz-interval-values b { font-family: var(--fz-display); font-size: 1.15rem; color: var(--mud-palette-text-primary); font-weight: 500; }
 
@@ -234,12 +244,9 @@ body::after {
 .fz-lowmargin-row b { font-family: var(--fz-display); font-weight: 500; font-size: 1.15rem; color: var(--mud-palette-primary); }
 
 /* ---- bankroll simulation ---- */
-.fz-sim svg { width: 100%; height: 240px; display: block; overflow: visible; }
-.fz-sim-frame { fill: none; }
 .fz-sim-band { fill: var(--mud-palette-primary); opacity: .16; }
 .fz-sim-edge { fill: none; stroke: var(--mud-palette-primary); stroke-width: 1; opacity: .55; vector-effect: non-scaling-stroke; }
 .fz-sim-median { fill: none; stroke: var(--mud-palette-primary); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.fz-sim-tag { fill: var(--mud-palette-text-secondary); font-size: 10.5px; font-weight: 700; letter-spacing: .16em; font-family: var(--fz-body); }
 .fz-sim-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: .78rem; color: var(--mud-palette-text-secondary); margin-top: 6px; }
 .fz-sim-legend span { display: inline-block; vertical-align: middle; }
 .fz-sim-legend .m { width: 18px; height: 2.5px; border-radius: 2px; background: var(--mud-palette-primary); }

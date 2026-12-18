@@ -209,10 +209,10 @@ public static class EuroMillionsStats
             draws.Min(d => d.Date),
             draws.Max(d => d.Date),
             numbers,
-            Test(numbers, draws.Count, 49),
+            Test(numbers, draws.Count, 50, 5),
             starEra.Count,
             stars,
-            Test(stars, starEra.Count, 11));
+            Test(stars, starEra.Count, 12, 2));
     }
 
     private static List<FrequencyStat> Frequencies(IReadOnlyList<EuroMillionsDrawDto> draws, Func<EuroMillionsDrawDto, IReadOnlyList<int>> pick, int max, double expected) =>
@@ -224,14 +224,15 @@ public static class EuroMillionsStats
             })
             .ToList();
 
-    private static UniformityTest? Test(IReadOnlyList<FrequencyStat> stats, int draws, int degreesOfFreedom)
+    private static UniformityTest? Test(IReadOnlyList<FrequencyStat> stats, int draws, int pool, int picksPerDraw)
     {
         if (draws < MinDrawsForTest)
         {
             return null;
         }
 
-        double chi = stats.Sum(s => (s.Count - s.Expected) * (s.Count - s.Expected) / s.Expected);
+        int degreesOfFreedom = pool - 1;
+        double chi = ChiSquare.Statistic(stats, pool, picksPerDraw);
         double p = ChiSquare.UpperTail(chi, degreesOfFreedom);
         string reading = p >= 0.05
             ? "Compatível com um sorteio justo: as diferenças entre números são as que o acaso produz."
@@ -243,6 +244,17 @@ public static class EuroMillionsStats
 
 public static class ChiSquare
 {
+    /// <summary>
+    /// Pearson statistic for counts of numbers drawn without replacement inside the same draw. Because the picks in one draw are
+    /// negatively correlated, the plain statistic has expected value (pool - picks) instead of (pool - 1) degrees of freedom,
+    /// so it is rescaled by (pool - 1) / (pool - picks) before the p-value is read.
+    /// </summary>
+    public static double Statistic(IReadOnlyList<FrequencyStat> stats, int pool, int picksPerDraw)
+    {
+        double raw = stats.Sum(s => (s.Count - s.Expected) * (s.Count - s.Expected) / s.Expected);
+        return raw * (pool - 1) / (pool - picksPerDraw);
+    }
+
     public static double UpperTail(double chi, int degreesOfFreedom) => GammaQ(degreesOfFreedom / 2.0, chi / 2.0);
 
     private static double GammaQ(double a, double x)

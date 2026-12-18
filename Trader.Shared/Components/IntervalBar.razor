@@ -1,13 +1,12 @@
 @using System.Globalization
 
-<div class="fz-interval" role="img" aria-label="@($"Intervalo de {Pct(Low)} a {Pct(High)}, valor {Pct(Value)}")">
-    <svg viewBox="0 0 600 64" preserveAspectRatio="none">
-        <line x1="20" x2="580" y1="30" y2="30" class="fz-interval-track" />
-        <line x1="@X(0)" x2="@X(0)" y1="12" y2="48" class="fz-interval-zero" />
-        <text x="@X(0)" y="62" class="fz-interval-label" text-anchor="middle">0%</text>
-        <rect x="@X(Math.Min(Low, High))" y="24" width="@Math.Max(2, Math.Abs(X(High) - X(Low)))" height="12" rx="6" class="fz-interval-range" />
-        <circle cx="@X(Value)" cy="30" r="6.5" class="fz-interval-dot" />
-    </svg>
+<div class="fz-ival" role="img" aria-label="@($"Intervalo de {Pct(Low)} a {Pct(High)}, valor {Pct(Value)}")">
+    <div class="fz-ival-track">
+        <span class="fz-ival-zero" style="left:@X(0)%"></span>
+        <span class="fz-ival-zerolabel" style="left:@X(0)%">0%</span>
+        <span class="fz-ival-range" style="left:@X(Math.Min(Low, High))%; width:@Math.Max(0.6, Math.Abs(Percent(High) - Percent(Low))).ToString("0.###", CultureInfo.InvariantCulture)%"></span>
+        <span class="fz-ival-dot" style="left:@X(Value)%"></span>
+    </div>
     <div class="fz-interval-values">
         <span>@Pct(Low)</span>
         <b>@Pct(Value)</b>
@@ -26,7 +25,9 @@
 
     private double Bound => Math.Max(0.2, Math.Max(Math.Abs(Low), Math.Abs(High))) * 1.15;
 
-    private double X(double v) => 20 + (Math.Clamp(v, -Bound, Bound) + Bound) / (2 * Bound) * 560;
+    private double Percent(double v) => (Math.Clamp(v, -Bound, Bound) + Bound) / (2 * Bound) * 100;
+
+    private string X(double v) => Percent(v).ToString("0.###", CultureInfo.InvariantCulture);
 
     private static string Pct(double v) => (v * 100).ToString("+0.0;-0.0;0.0", Pt) + "%";
 }
