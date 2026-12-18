@@ -52,7 +52,7 @@
                 @if (_accounts.Count > 0)
                 {
                     <MudSelect T="long?" @bind-Value="_accountId" Label="Conta" Variant="Variant.Outlined" Margin="Margin.Dense"
-                               HelperText="@(_check?.Phase == SystemPhase.Paper ? "Fase de papel: só contas demo." : null)">
+                               HelperText="@(_check?.Phase == SystemPhase.Paper ? "Fase de papel: pelo sistema só contas demo. Trades reais (ex.: longo prazo) regista-as com «fora do sistema»." : null)">
                         @foreach (TradingAccountDto account in AllowedAccounts)
                         {
                             <MudSelectItem T="long?" Value="@((long?)account.Id)">@account.Name · @AccountPurposes.Label(account.Purpose)@(account.IsDemo ? " · demo" : string.Empty)</MudSelectItem>
@@ -191,8 +191,7 @@
 
     [Parameter] public TradeDossier? Dossier { get; set; }
 
-    private IEnumerable<TradingAccountDto> AllowedAccounts =>
-        _accounts.Where(a => _check?.Phase != SystemPhase.Paper || a.IsDemo);
+    private IEnumerable<TradingAccountDto> AllowedAccounts => _accounts;
 
     private bool CanSave => _check is { Blocked: false } check
         && check.ManualItems.All(_confirmed.Contains)
@@ -275,7 +274,8 @@
             return;
         }
 
-        _accountId = (allowed.FirstOrDefault(a => a.Purpose == AccountPurpose.Swing) ?? allowed.FirstOrDefault())?.Id;
+        _accountId = (_check?.Phase == SystemPhase.Paper ? allowed.FirstOrDefault(a => a.IsDemo) : null)?.Id
+            ?? (allowed.FirstOrDefault(a => a.Purpose == AccountPurpose.Swing) ?? allowed.FirstOrDefault())?.Id;
     }
 
     private async Task UseSuggestedQuantity()

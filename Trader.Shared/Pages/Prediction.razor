@@ -28,7 +28,7 @@
     @if (_focus is { } focus)
     {
         <MudAlert Severity="@(focus.Status == SuggestionStatus.Open ? Severity.Info : focus.Status == SuggestionStatus.HitTakeProfit ? Severity.Success : focus.Status == SuggestionStatus.HitStopLoss ? Severity.Error : Severity.Normal)" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="@(() => _focus = null)">
-            Sugestão do alerta: @(focus.Direction == TradeDirection.Buy ? "COMPRAR" : "VENDER") @focus.Symbol · @StatusLabel(focus.Status)@(focus.RMultiple is { } r ? $" ({r.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)} R)" : string.Empty)
+            Sinal do alerta: @(focus.Direction == TradeDirection.Buy ? "sinal compra" : "sinal venda") @focus.Symbol · @StatusLabel(focus.Status)@(focus.RMultiple is { } r ? $" ({r.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)} R)" : string.Empty)
             @if (focus.Status != SuggestionStatus.Open)
             {
                 <MudButton Size="Size.Small" Variant="Variant.Text" Class="ml-2" OnClick="@(() => OpenChartAsync(focus))">Ver gráfico</MudButton>
@@ -127,7 +127,7 @@
                                 <div class="flex-grow-1">
                                     <div class="d-flex align-center gap-2 flex-wrap">
                                         <MudText Typo="Typo.h6"><SymbolLabel Symbol="@suggestion.Symbol" Name="@suggestion.Name" /></MudText>
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(buy ? Color.Success : Color.Error)" Class="ma-0">@(buy ? "COMPRAR" : "VENDER")</MudChip>
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(buy ? Color.Success : Color.Error)" Class="ma-0">@(buy ? "sinal compra" : "sinal venda")</MudChip>
                                         @if (suggestion.IsShadow)
                                         {
                                             <MudTooltip Text="@($"Só em registo: {suggestion.ShadowReason}")">
