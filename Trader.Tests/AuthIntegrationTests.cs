@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Trader.Core.Scoring;
 using Trader.Infrastructure.News;
@@ -39,6 +40,9 @@ public sealed class TraderFactory : WebApplicationFactory<Program>
             {
                 services.Remove(descriptor);
             }
+
+            services.RemoveAll<Trader.Core.Abstractions.IPlacardPage>();
+            services.AddSingleton(NSubstitute.Substitute.For<Trader.Core.Abstractions.IPlacardPage>());
         });
     }
 

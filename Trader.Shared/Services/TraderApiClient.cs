@@ -717,6 +717,13 @@ public sealed class TraderApiClient(HttpClient httpClient)
         return (await response.Content.ReadFromJsonAsync<OddsSnapshot>(cancellationToken))!;
     }
 
+    public async Task<OddsSnapshot> RefreshPlacardAsync(bool force, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync($"api/odds/placard?force={(force ? "true" : "false")}", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<OddsSnapshot>(cancellationToken))!;
+    }
+
     public async Task<EuroMillionsSyncResult> SyncEuroMillionsAsync(CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await httpClient.PostAsync("api/euromillions/sync", null, cancellationToken);

@@ -105,6 +105,8 @@ public static class InfrastructureServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
         });
+        services.AddOptions<PlacardOptions>();
+        services.AddSingleton<IPlacardPage, PlacardEdgePage>();
         services.AddScoped<IOddsService, OddsService>();
         services.AddOptions<EuroMillionsSyncOptions>();
         services.AddScoped<EuroMillionsSyncService>();

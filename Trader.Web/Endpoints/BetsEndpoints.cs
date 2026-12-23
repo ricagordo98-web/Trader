@@ -76,6 +76,9 @@ public static class BetsEndpoints
         odds.MapPost("/refresh", async (IOddsService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.GetAsync(true, cancellationToken)));
 
+        odds.MapPost("/placard", async (bool? force, IOddsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.RefreshPlacardAsync(force ?? false, cancellationToken)));
+
         RouteGroupBuilder dreams = app.MapGroup("/api/eurodreams").RequireAuthorization();
 
         dreams.MapGet("/draws", async (IEuroDreamsService service, CancellationToken cancellationToken) =>

@@ -41,7 +41,8 @@ Built after the first part, all additive. Limits: increases (and switching a lim
 | Betclic Portugal | `robots.txt` only blocks URLs with a query string. The home page embeds a server-rendered state with the full-time 1X2 of about 40 upcoming football matches. **Used.** Cached 10 min, refresh limited to once every 2 min, generic user agent, live matches excluded. |
 | Bwin | The page calls an internal API with a key lifted from its own front end, and the default 3-way market is "2UP" (early payout), whose prices are not comparable with a plain 1X2. **Not used.** |
 | ESC Online | Cloudflare challenge. **Not used** (no bypass). |
-| Betano, Placard, Solverde | Odds only appear after the page's own scripts run. **Not used.** |
+| Placard | Odds only appear after the page's own scripts run, and the page's data is a compressed proprietary binary format plus WebSocket (no readable endpoint). Read by rendering the public page in a hidden Edge (home plus Portuguese football, 16-24 games, 16-23 s, retried because about one render in four comes back empty). Needs Edge on the server PC. Paired with Betclic only on same kickoff (10 min) plus normalised team names, never forced. |
+| Betano, Solverde | Odds only appear after the page's own scripts run. **Not used** (Solverde declined by the user). |
 
 Other operators are compared by typing their odds; a guard flags legs that differ by more than 15% or a best-of-both book with negative margin as a probable mismatch. Odds suggestions are hidden while the user is paused or has hit a limit.
 

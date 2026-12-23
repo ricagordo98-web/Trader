@@ -59,5 +59,15 @@
 
     [Parameter, EditorRequired] public OddsMatchDto Match { get; set; } = default!;
 
+    protected override void OnInitialized()
+    {
+        if (Match.Placard is { } quote)
+        {
+            _home = quote.HomeOdds;
+            _draw = quote.DrawOdds;
+            _away = quote.AwayOdds;
+        }
+    }
+
     private void Close() => MudDialog.Close();
 }

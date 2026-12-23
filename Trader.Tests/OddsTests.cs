@@ -14,6 +14,7 @@ using Trader.Infrastructure.Bets;
 
 namespace Trader.Tests;
 
+[Collection("OddsService")]
 public class OddsTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
@@ -108,7 +109,7 @@ public class OddsTests
         IBetclicPage page = Substitute.For<IBetclicPage>();
         page.GetHomeAsync(Arg.Any<CancellationToken>()).Returns(Page(State));
         FakeTime time = new(Now);
-        OddsService service = new(page, time, NullLogger<OddsService>.Instance);
+        OddsService service = new(page, Substitute.For<IPlacardPage>(), time, NullLogger<OddsService>.Instance);
 
         OddsSnapshot first = await service.GetAsync(false, CancellationToken.None);
         OddsSnapshot second = await service.GetAsync(false, CancellationToken.None);

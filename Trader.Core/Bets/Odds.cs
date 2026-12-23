@@ -19,9 +19,20 @@ public sealed record OddsMatchDto(
     double Margin,
     double FairHome,
     double FairDraw,
-    double FairAway);
+    double FairAway,
+    OddsQuote? Placard = null);
 
-public sealed record OddsSnapshot(DateTimeOffset FetchedAt, string Source, IReadOnlyList<OddsMatchDto> Matches, string? Failure, bool FromCache);
+public sealed record OddsQuote(string Source, double HomeOdds, double DrawOdds, double AwayOdds, double Margin, bool Suspicious);
+
+public sealed record OddsSnapshot(
+    DateTimeOffset FetchedAt,
+    string Source,
+    IReadOnlyList<OddsMatchDto> Matches,
+    string? Failure,
+    bool FromCache,
+    string? PlacardNote = null,
+    DateTimeOffset? PlacardAt = null,
+    IReadOnlyList<OddsMatchDto>? PlacardOnly = null);
 
 public sealed record OddsLeg(string Outcome, double Reference, double Other, double DifferencePercent, bool OtherIsBetter);
 
