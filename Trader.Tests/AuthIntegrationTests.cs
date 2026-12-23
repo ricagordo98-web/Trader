@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Trader.Core.Scoring;
 using Trader.Infrastructure.News;
@@ -34,11 +35,14 @@ public sealed class TraderFactory : WebApplicationFactory<Program>
             foreach (ServiceDescriptor descriptor in services
                 .Where(d => d.ServiceType == typeof(IHostedService)
                     && d.ImplementationType is { } type
-                    && (type == typeof(IngestionWorker) || type == typeof(SuggestionWorker) || type == typeof(PriceWatchWorker) || type == typeof(BackupWorker) || type == typeof(CalendarAlertWorker) || type == typeof(SummaryWorker) || type == typeof(QuoteWarmupWorker) || type == typeof(RadarWorker) || type == typeof(HaltWorker) || type == typeof(BinanceFlowFeed) || type == typeof(Trader.Infrastructure.Arena.ArenaWorker)))
+                    && (type == typeof(IngestionWorker) || type == typeof(SuggestionWorker) || type == typeof(PriceWatchWorker) || type == typeof(BackupWorker) || type == typeof(CalendarAlertWorker) || type == typeof(SummaryWorker) || type == typeof(QuoteWarmupWorker) || type == typeof(RadarWorker) || type == typeof(HaltWorker) || type == typeof(BinanceFlowFeed) || type == typeof(Trader.Infrastructure.Arena.ArenaWorker) || type == typeof(Trader.Infrastructure.Bets.EuroMillionsSyncWorker) || type == typeof(Trader.Infrastructure.Bets.BetReminderWorker)))
                 .ToList())
             {
                 services.Remove(descriptor);
             }
+
+            services.RemoveAll<Trader.Core.Abstractions.IPlacardPage>();
+            services.AddSingleton(NSubstitute.Substitute.For<Trader.Core.Abstractions.IPlacardPage>());
         });
     }
 

@@ -1,0 +1,117 @@
+@inject TraderApiClient Api
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Account is null ? "Nova conta" : $"Conta: {Account.Name}")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.caption" Class="symbol-name mb-3">
+            Uma conta é uma plataforma usada para um tipo de trading. Cada trade da Carteira fica ligada a uma conta, e o desempenho é visto por conta.
+        </MudText>
+
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_name" Label="Nome (ex.: XTB swing)" MaxLength="@TradingAccountValidator.MaxNameLength" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudAutocomplete T="string" @bind-Value="_platform" Label="Plataforma" SearchFunc="SearchPlatforms" CoerceValue="true" MaxLength="@TradingAccountValidator.MaxPlatformLength" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="AccountPurpose" @bind-Value="_purpose" Label="Tipo de trading" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (AccountPurpose purpose in Enum.GetValues<AccountPurpose>())
+                    {
+                        <MudSelectItem Value="purpose">@AccountPurposes.Label(purpose)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSwitch T="bool" @bind-Value="_isDemo" Label="Conta demo (dinheiro virtual)" Color="Color.Primary" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField T="double" @bind-Value="_capital" Label="Capital inicial" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField T="string" @bind-Value="_currency" Label="Moeda" MaxLength="8" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+        </MudGrid>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_busy" OnClick="SaveAsync">Guardar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly string[] Platforms = ["XTB", "Trading 212", "Trade Republic", "Interactive Brokers", "DEGIRO", "Revolut"];
+
+    private string _name = string.Empty;
+    private string _platform = string.Empty;
+    private AccountPurpose _purpose = AccountPurpose.Swing;
+    private bool _isDemo;
+    private double _capital;
+    private string _currency = "EUR";
+    private string? _error;
+    private bool _busy;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public TradingAccountDto? Account { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Account is null)
+        {
+            return;
+        }
+
+        _name = Account.Name;
+        _platform = Account.Platform;
+        _purpose = Account.Purpose;
+        _isDemo = Account.IsDemo;
+        _capital = Account.StartingCapital;
+        _currency = Account.Currency;
+    }
+
+    private Task<IEnumerable<string>> SearchPlatforms(string value, CancellationToken cancellationToken) =>
+        Task.FromResult(Platforms.Where(p => string.IsNullOrWhiteSpace(value) || p.Contains(value, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task SaveAsync()
+    {
+        SaveTradingAccountRequest request = new(_name, _platform ?? string.Empty, _purpose, _isDemo, _currency, _capital);
+        IReadOnlyList<string> errors = TradingAccountValidator.Validate(request);
+
+        if (errors.Count > 0)
+        {
+            _error = string.Join(" ", errors);
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _error = await Api.SaveTradingAccountAsync(Account?.Id, request);
+
+            if (_error is null)
+            {
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível guardar. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

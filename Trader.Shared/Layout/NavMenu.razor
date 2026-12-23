@@ -2,30 +2,37 @@
 @inject NavigationManager Navigation
 
 <MudNavMenu Class="pt-1">
-    <MudNavGroup Title="Acompanhar" Icon="@Icons.Material.Filled.Today" Expanded="@IsOpen("track")" ExpandedChanged="@(open => Set("track", open))">
-        <MudNavLink Href="/session" Icon="@Icons.Material.Filled.Today">Sessão</MudNavLink>
-        <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Newspaper">Notícias</MudNavLink>
-        <MudNavLink Href="/community" Icon="@Icons.Material.Filled.Forum">Comunidade</MudNavLink>
-        <MudNavLink Href="/calendar" Icon="@Icons.Material.Filled.Event">Calendário</MudNavLink>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Today">Hoje</MudNavLink>
+
+    <MudNavGroup Title="Operar" Icon="@Icons.Material.Filled.Rule" Expanded="@IsOpen("trade")" ExpandedChanged="@(open => Set("trade", open))">
+        <MudNavLink Href="/prediction" Icon="@Icons.Material.Filled.AutoGraph">Ideias</MudNavLink>
+        <MudNavLink Href="/analysis" Icon="@Icons.Material.Filled.FactCheck">Análise de trade</MudNavLink>
+        <MudNavLink Href="/core" Icon="@Icons.Material.Filled.Savings">Longo prazo</MudNavLink>
+        <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.AccountBalanceWallet">Carteira</MudNavLink>
+        <MudNavLink Href="/accounts" Icon="@Icons.Material.Filled.AccountBalance">Contas</MudNavLink>
+        <MudNavLink Href="/system" Icon="@Icons.Material.Filled.Rule">O meu sistema</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="Apostas" Icon="@Icons.Material.Filled.Casino" Expanded="@IsOpen("bets")" ExpandedChanged="@(open => Set("bets", open))">
+        <MudNavLink Href="/bets" Icon="@Icons.Material.Filled.ReceiptLong">Registo e limites</MudNavLink>
+        <MudNavLink Href="/odds" Icon="@Icons.Material.Filled.CompareArrows">Comparador de odds</MudNavLink>
+        <MudNavLink Href="/euromillions" Icon="@Icons.Material.Filled.Looks5">Euromilhões</MudNavLink>
+        <MudNavLink Href="/eurodreams" Icon="@Icons.Material.Filled.NightsStay">EuroDreams e Totoloto</MudNavLink>
     </MudNavGroup>
 
     <MudNavGroup Title="Mercados" Icon="@Icons.Material.Filled.CandlestickChart" Expanded="@IsOpen("markets")" ExpandedChanged="@(open => Set("markets", open))">
         <MudNavLink Href="/trading" Icon="@Icons.Material.Filled.CandlestickChart">Ativos</MudNavLink>
         <MudNavLink Href="/charts" Icon="@Icons.Material.Filled.GridView">Gráficos</MudNavLink>
         <MudNavLink Href="/market" Icon="@Icons.Material.Filled.Dashboard">Mapa do mercado</MudNavLink>
+        <MudNavLink Href="/news" Icon="@Icons.Material.Filled.Newspaper">Notícias</MudNavLink>
+        <MudNavLink Href="/calendar" Icon="@Icons.Material.Filled.Event">Calendário</MudNavLink>
+        <MudNavLink Href="/community" Icon="@Icons.Material.Filled.Forum">Comunidade</MudNavLink>
     </MudNavGroup>
 
-    <MudNavGroup Title="Ideias" Icon="@Icons.Material.Filled.AutoGraph" Expanded="@IsOpen("ideas")" ExpandedChanged="@(open => Set("ideas", open))">
-        <MudNavLink Href="/prediction" Icon="@Icons.Material.Filled.AutoGraph">Predição</MudNavLink>
+    <MudNavGroup Title="Laboratório" Icon="@Icons.Material.Filled.Science" Expanded="@IsOpen("lab")" ExpandedChanged="@(open => Set("lab", open))">
         <MudNavLink Href="/projection" Icon="@Icons.Material.Filled.Timeline">Projeção</MudNavLink>
         <MudNavLink Href="/rotation" Icon="@Icons.Material.Filled.Autorenew">Rotação de ETFs</MudNavLink>
         <MudNavLink Href="/arena" Icon="@Icons.Material.Filled.SmartToy">Arena de robôs</MudNavLink>
-    </MudNavGroup>
-
-    <MudNavGroup Title="Operar" Icon="@Icons.Material.Filled.Rule" Expanded="@IsOpen("trade")" ExpandedChanged="@(open => Set("trade", open))">
-        <MudNavLink Href="/analysis" Icon="@Icons.Material.Filled.FactCheck">Análise de trade</MudNavLink>
-        <MudNavLink Href="/system" Icon="@Icons.Material.Filled.Rule">O meu sistema</MudNavLink>
-        <MudNavLink Href="/journal" Icon="@Icons.Material.Filled.AccountBalanceWallet">Carteira</MudNavLink>
     </MudNavGroup>
 
     <MudNavGroup Title="Aprender" Icon="@Icons.Material.Filled.MenuBook" Expanded="@IsOpen("learn")" ExpandedChanged="@(open => Set("learn", open))">
@@ -41,10 +48,10 @@
 @code {
     private static readonly (string Key, string[] Paths)[] Groups =
     [
-        ("track", ["", "session", "community", "calendar"]),
-        ("markets", ["trading", "charts", "market"]),
-        ("ideas", ["prediction", "projection", "rotation", "arena"]),
-        ("trade", ["analysis", "system", "journal"]),
+        ("trade", ["prediction", "analysis", "core", "journal", "accounts", "system"]),
+        ("bets", ["bets", "odds", "euromillions", "eurodreams"]),
+        ("markets", ["trading", "charts", "market", "news", "calendar", "community"]),
+        ("lab", ["projection", "rotation", "arena"]),
         ("learn", ["learning", "simulator", "help"])
     ];
 
@@ -74,9 +81,9 @@
             }
         }
 
-        if (_open.Count == 0 && path is not ("settings" or "about"))
+        if (_open.Count == 0 && path is "" or "session")
         {
-            _open.Add("track");
+            _open.Add("trade");
         }
     }
 

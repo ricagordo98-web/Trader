@@ -24,6 +24,7 @@ public sealed class JournalTrade
     public double FxRate { get; set; } = 1;
     public double Fees { get; set; }
     public string Platform { get; set; } = string.Empty;
+    public long? AccountId { get; set; }
     public string Notes { get; set; } = string.Empty;
     public long? SuggestionId { get; set; }
     public TradeStatus Status { get; set; }
@@ -49,7 +50,8 @@ public sealed record OpenTradeRequest(
     double Fees,
     string? Platform,
     string? Notes,
-    long? SuggestionId);
+    long? SuggestionId,
+    long? AccountId = null);
 
 public sealed record CloseTradeRequest(
     DateTimeOffset ExitTime,
@@ -58,6 +60,8 @@ public sealed record CloseTradeRequest(
     string? Notes);
 
 public sealed record TradeLevelsRequest(double? StopLoss, double? TakeProfit);
+
+public sealed record TradeAccountRequest(long? AccountId);
 
 public sealed record TradeDetailsRequest(string? Setup, string? Tags, string? Emotion, string? Notes, string? ChartImage, bool ClearImage = false);
 
@@ -90,7 +94,8 @@ public sealed record JournalTradeDto(
     string Tags = "",
     string Emotion = "",
     bool HasImage = false,
-    double? InitialStopLoss = null);
+    double? InitialStopLoss = null,
+    long? AccountId = null);
 
 public sealed record LinkedComparison(
     long TradeId,

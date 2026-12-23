@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Trader.Core.Abstractions;
+using Trader.Core.Accounts;
 using Trader.Core.Calendar;
 using Trader.Core.Journal;
 using Trader.Core.Models;
@@ -275,7 +276,7 @@ public sealed class TradingSystemService(
             .Select(i => (AssetClass?)i.AssetClass)
             .FirstOrDefaultAsync(cancellationToken);
 
-        IReadOnlyList<JournalTradeDto> trades = await journal.ListAsync(userId, null, cancellationToken);
+        IReadOnlyList<JournalTradeDto> trades = await ListSystemTradesAsync(userId, cancellationToken);
         int pending = await PendingCountAsync(userId, cancellationToken);
         TradingSetupDto? setup = null;
 
@@ -334,6 +335,13 @@ public sealed class TradingSystemService(
         if (justification.Length > 1000 || request.DossierJson is { Length: > MaxDossierLength })
         {
             return new SystemTradeResult(null, check, ["A justificação ou o dossiê são demasiado grandes."]);
+        }
+
+        if (trade.AccountId is { } accountId
+            && await dbContext.TradingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId && a.UserId == userId, cancellationToken) is { } account
+            && !AccountRules.IsAllowed(account, check.Phase))
+        {
+            return new SystemTradeResult(null, check, [account.Archived ? "A conta indicada está arquivada." : AccountRules.PaperPhaseError]);
         }
 
         OpenTradeRequest toOpen = check.Phase == SystemPhase.Paper ? trade with { Platform = "Papel" } : trade;
@@ -644,9 +652,20 @@ public sealed class TradingSystemService(
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<IReadOnlyList<SystemTrade>> LoadTradesAsync(string userId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<JournalTradeDto>> ListSystemTradesAsync(string userId, CancellationToken cancellationToken)
     {
         IReadOnlyList<JournalTradeDto> trades = await journal.ListAsync(userId, null, cancellationToken);
+        HashSet<long> longTerm = (await dbContext.TradingAccounts.AsNoTracking()
+            .Where(a => a.UserId == userId && a.Purpose == AccountPurpose.LongTerm)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        return longTerm.Count == 0 ? trades : trades.Where(t => t.AccountId is not { } id || !longTerm.Contains(id)).ToList();
+    }
+
+    private async Task<IReadOnlyList<SystemTrade>> LoadTradesAsync(string userId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<JournalTradeDto> trades = await ListSystemTradesAsync(userId, cancellationToken);
         Dictionary<long, TradeRecord> records = await dbContext.TradeRecords.AsNoTracking().Where(r => r.UserId == userId).ToDictionaryAsync(r => r.TradeId, cancellationToken);
 
         return trades.Select(t => new SystemTrade(t, records.GetValueOrDefault(t.Id))).ToList();

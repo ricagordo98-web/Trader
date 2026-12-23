@@ -31,7 +31,7 @@ public static class LearningCatalog
                 "A expectativa por trade, em múltiplos do risco (R), é: p × R:R − (1 − p), com p a taxa de acerto. Com p = 40% e R:R 2 dá 0,4 × 2 − 0,6 = +0,2R por trade.",
                 "Cuidado: um R:R alto com alvos longe demais reduz a taxa de acerto. O que conta é o par das duas coisas, medido em trades reais."
             ],
-            "A página Predição → Fiabilidade mostra o R médio e a taxa de acerto reais do modelo.",
+            "A página Ideias → Fiabilidade mostra o R médio e a taxa de acerto reais do modelo.",
             "/prediction"),
         new(
             "stop-atr",

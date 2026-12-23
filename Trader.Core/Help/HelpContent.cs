@@ -14,11 +14,13 @@ public static class HelpContent
     public static readonly IReadOnlyList<TourStep> Tour =
     [
         new("Bem-vindo", "Esta app reúne notícias, sentimento e dados de mercado para te ajudar a decidir. Não executa ordens nem dá aconselhamento financeiro: as operações fazes tu na tua corretora.", "waving_hand", null),
-        new("Notícias", "O feed junta várias fontes, com o sentimento de cada notícia e os ativos mencionados. Filtra por fonte, ativo ou tom.", "newspaper", "/"),
+        new("Hoje", "O ponto de partida de cada dia: as tuas contas, se o teu sistema te deixa operar, os eventos que aí vêm, o que se está a mexer e as tuas trades abertas.", "today", "/"),
+        new("Notícias", "O feed junta várias fontes, com o sentimento de cada notícia e os ativos mencionados. Filtra por fonte, ativo ou tom.", "newspaper", "/news"),
         new("Trading", "Cotações por tipo de ativo. Clica numa linha para abrir o gráfico completo e no balão para ver porque o ativo se mexeu.", "candlestick_chart", "/trading"),
         new("Gráficos", "Monta o teu painel: adiciona gráficos por tipo de ativo, arrasta-os, redimensiona-os e guarda a disposição.", "dashboard", "/charts"),
-        new("Predição", "Sugestões de compra e venda com certeza, stop loss e take profit, mais o Radar de movimentos anormais, o track record e o backtest.", "insights", "/prediction"),
+        new("Ideias", "Sinais de compra e venda do modelo (por provar), com stop loss e take profit, mais o Radar de movimentos anormais, o track record e o backtest.", "insights", "/prediction"),
         new("Carteira", "Calcula quanto arriscar em cada operação e regista as tuas trades para veres o teu desempenho real.", "menu_book", "/journal"),
+        new("Contas", "Uma conta por plataforma e tipo de trading (longo prazo, swing, intraday, real ou demo). Cada trade fica ligada a uma conta e vês o saldo de cada uma.", "account_balance", "/accounts"),
         new("Alertas", "A campainha mostra primeiro as tuas trades e alertas (com o resultado quando um stop ou alvo é atingido) e depois um resumo do mercado. Clicar leva-te ao sítio certo.", "notifications", null),
         new("Ajuda", "Quando um termo não for claro, passa o rato sobre ele ou abre o glossário. Podes repetir este guia quando quiseres.", "help", "/help")
     ];

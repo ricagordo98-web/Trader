@@ -1,3 +1,6 @@
+using Trader.Core.Accounts;
+using Trader.Core.LongTerm;
+using Trader.Core.Bets;
 using System.Net.Http.Json;
 using Trader.Core.Agender;
 using Trader.Core.Analysis;
@@ -636,6 +639,154 @@ public sealed class TraderApiClient(HttpClient httpClient)
     public async Task<string?> RunArenaHistoryAsync(CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await httpClient.PostAsync("api/arena/history/run", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<BetsOverview> GetBetsAsync(CancellationToken cancellationToken = default) =>
+        (await httpClient.GetFromJsonAsync<BetsOverview>("api/bets", cancellationToken))!;
+
+    public async Task<string?> PlaceBetAsync(SaveBetRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync("api/bets", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> SettleBetAsync(long id, SettleBetRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync($"api/bets/{id}/settle", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<bool> DeleteBetAsync(long id, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.DeleteAsync($"api/bets/{id}", cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<(string? Error, LimitsSaveResult? Result)> SaveBetLimitsAsync(BetLimits limits, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync("api/bets/limits", limits, cancellationToken);
+        return response.IsSuccessStatusCode
+            ? (null, await response.Content.ReadFromJsonAsync<LimitsSaveResult>(cancellationToken))
+            : (await ApiError.ReadAsync(response), null);
+    }
+
+    public async Task<string?> PauseBetsAsync(DateTimeOffset until, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync("api/bets/pause", new PauseRequest(until), cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> SetClosingOddsAsync(long id, double closingOdds, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync($"api/bets/{id}/closing", new ClosingOddsRequest(closingOdds), cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> AddBetTransferAsync(SaveTransferRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync("api/bets/transfers", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> DeleteBetTransferAsync(long id, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.DeleteAsync($"api/bets/transfers/{id}", cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<EuroDreamsStatsDto> GetEuroDreamsStatsAsync(CancellationToken cancellationToken = default) =>
+        (await httpClient.GetFromJsonAsync<EuroDreamsStatsDto>("api/eurodreams/stats", cancellationToken))!;
+
+    public async Task<IReadOnlyList<EuroDreamsDrawDto>> GetEuroDreamsDrawsAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<IReadOnlyList<EuroDreamsDrawDto>>("api/eurodreams/draws", cancellationToken) ?? [];
+
+    public async Task<EuroMillionsSyncResult> SyncEuroDreamsAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/eurodreams/sync", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<EuroMillionsSyncResult>(cancellationToken))!;
+    }
+
+    public async Task<OddsSnapshot> GetOddsAsync(bool refresh, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = refresh
+            ? await httpClient.PostAsync("api/odds/refresh", null, cancellationToken)
+            : await httpClient.GetAsync("api/odds", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<OddsSnapshot>(cancellationToken))!;
+    }
+
+    public async Task<OddsSnapshot> RefreshPlacardAsync(bool force, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync($"api/odds/placard?force={(force ? "true" : "false")}", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<OddsSnapshot>(cancellationToken))!;
+    }
+
+    public async Task<EuroMillionsSyncResult> SyncEuroMillionsAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/euromillions/sync", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<EuroMillionsSyncResult>(cancellationToken))!;
+    }
+
+    public async Task<EuroMillionsStatsDto> GetEuroMillionsStatsAsync(CancellationToken cancellationToken = default) =>
+        (await httpClient.GetFromJsonAsync<EuroMillionsStatsDto>("api/euromillions/stats", cancellationToken))!;
+
+    public async Task<IReadOnlyList<EuroMillionsDrawDto>> GetEuroMillionsDrawsAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<IReadOnlyList<EuroMillionsDrawDto>>("api/euromillions/draws", cancellationToken) ?? [];
+
+    public async Task<DrawImportResult> ImportEuroMillionsAsync(string text, CancellationToken cancellationToken = default)
+    {
+        using StringContent content = new(text, System.Text.Encoding.UTF8, "text/plain");
+        using HttpResponseMessage response = await httpClient.PostAsync("api/euromillions/import", content, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<DrawImportResult>(cancellationToken))!;
+    }
+
+    public async Task<DrawImportResult> AddEuroMillionsDrawAsync(AddDrawRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync("api/euromillions/draws", request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<DrawImportResult>(cancellationToken))!;
+    }
+
+    public async Task<CorePlan> GetCorePlanAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<CorePlan>("api/core/plan", cancellationToken) ?? new CorePlan(0, []);
+
+    public async Task<string?> SaveCorePlanAsync(CorePlan plan, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync("api/core/plan", plan, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<IReadOnlyList<TradingAccountDto>> GetTradingAccountsAsync(bool includeArchived = false, CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<IReadOnlyList<TradingAccountDto>>(includeArchived ? "api/accounts?archived=true" : "api/accounts", cancellationToken) ?? [];
+
+    public async Task<string?> SaveTradingAccountAsync(long? id, SaveTradingAccountRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = id is { } existing
+            ? await httpClient.PutAsJsonAsync($"api/accounts/{existing}", request, cancellationToken)
+            : await httpClient.PostAsJsonAsync("api/accounts", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<bool> ArchiveTradingAccountAsync(long id, bool archived, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync($"api/accounts/{id}/archive?archived={archived}", null, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<string?> CreateSuggestedAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/accounts/suggested", null, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> SetTradeAccountAsync(long tradeId, long? accountId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync($"api/journal/trades/{tradeId}/account", new TradeAccountRequest(accountId), cancellationToken);
         return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
     }
 

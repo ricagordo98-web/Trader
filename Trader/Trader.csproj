@@ -30,7 +30,7 @@
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
     <!-- Display name -->
-    <ApplicationTitle>Trader</ApplicationTitle>
+    <ApplicationTitle>Financer</ApplicationTitle>
 
     <!-- App Identifier -->
     <ApplicationId>com.companyname.trader</ApplicationId>

@@ -1,0 +1,80 @@
+@using System.Globalization
+
+@if (Stats.Count > 0)
+{
+    <div class="fz-plot-wrap" role="img" aria-label="@AriaLabel">
+        <div class="fz-plot">
+            <svg viewBox="0 0 @Width @Height" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="0" y="@Y(Math.Min(Max, Expected + 2 * Sigma))" width="@Width" height="@(Y(Math.Max(0, Expected - 2 * Sigma)) - Y(Math.Min(Max, Expected + 2 * Sigma)))" class="fz-freq-band" />
+                @foreach (double tick in Ticks)
+                {
+                    <line x1="0" x2="@Width" y1="@Y(tick)" y2="@Y(tick)" class="fz-freq-grid" />
+                }
+                <line x1="0" x2="@Width" y1="@Y(Expected)" y2="@Y(Expected)" class="fz-freq-expected" />
+                @for (int i = 0; i < Stats.Count; i++)
+                {
+                    FrequencyStat stat = Stats[i];
+                    double x = i * Slot;
+                    <g>
+                        <title>@Label(stat)</title>
+                        <rect x="@(x + Slot * 0.19)" y="@Y(stat.Count)" width="@(Slot * 0.62)" height="@(Math.Max(0, Y(0) - Y(stat.Count)))" rx="2" class="fz-freq-bar" />
+                        <rect x="@x" y="0" width="@Slot" height="@Height" class="fz-freq-hit" />
+                    </g>
+                }
+            </svg>
+            @foreach (double tick in Ticks)
+            {
+                <span class="fz-plot-y" style="top:@Pct(Y(tick), Height)%">@tick.ToString("0", Pt)</span>
+            }
+            <span class="fz-plot-note" style="top:@Pct(Y(Expected), Height)%">esperado ≈ @Expected.ToString("0", Pt)</span>
+        </div>
+        <div class="fz-plot-xs">
+            @foreach (FrequencyStat stat in Stats.Where(s => s.Value == 1 || s.Value % LabelEvery == 0))
+            {
+                <span style="left:@Pct((stat.Value - 0.5) * Slot, Width)%">@stat.Value</span>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private const double Width = 1000;
+    private const double Height = 200;
+    private const double PlotTop = 6;
+
+    [Parameter, EditorRequired] public IReadOnlyList<FrequencyStat> Stats { get; set; } = [];
+
+    [Parameter] public double Sigma { get; set; }
+
+    [Parameter] public string AriaLabel { get; set; } = "Frequência de cada número";
+
+    private double Expected => Stats.Count == 0 ? 0 : Stats[0].Expected;
+
+    private double Slot => Width / Math.Max(1, Stats.Count);
+
+    private int LabelEvery => Stats.Count > 20 ? 5 : 1;
+
+    private double Max => Math.Max(Stats.Count == 0 ? 1 : Stats.Max(s => s.Count), Expected + 2 * Sigma) * 1.1;
+
+    private double Y(double value) => PlotTop + (Height - PlotTop - 1) * (1 - Math.Clamp(value / Max, 0, 1));
+
+    private static string Pct(double value, double total) => (value / total * 100).ToString("0.###", CultureInfo.InvariantCulture);
+
+    private IEnumerable<double> Ticks
+    {
+        get
+        {
+            double step = Max switch { > 400 => 100, > 150 => 50, > 60 => 20, > 25 => 10, _ => 5 };
+
+            for (double t = step; t < Max; t += step)
+            {
+                yield return t;
+            }
+        }
+    }
+
+    private string Label(FrequencyStat stat) =>
+        $"{stat.Value}: saiu {stat.Count} vezes (esperado ≈ {stat.Expected.ToString("0.#", Pt)})" + (stat.LastSeen is { } d ? $", última vez a {d:dd/MM/yyyy}" : string.Empty);
+}

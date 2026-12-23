@@ -1,0 +1,234 @@
+@page "/odds"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject IDialogService DialogService
+
+<PageTitle>Comparador de odds · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="Apostas" Title="Comparador de odds"
+                Subtitle="Resultado final (1X2) de jogos de futebol, a margem que a casa leva em cada um e, quando o jogo existe nos dois, o preço do Placard ao lado. Isto mostra preços, não palpites: nenhum jogo aqui é uma boa aposta só por estar na lista.">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="_loading" OnClick="@(() => LoadAsync(true))">Atualizar odds</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_loading && _snapshot is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" Class="rounded-lg" />
+    }
+    else if (_blocked is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+            @_blocked
+            <div>Enquanto isto durar, a app não te mostra jogos nem sugestões. Volta quando acabar.</div>
+        </MudAlert>
+    }
+    else if (_snapshot is { } snapshot)
+    {
+        @if (snapshot.Failure is { } failure)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4">@failure</MudAlert>
+        }
+
+        @if (_placardLoading)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">A ler o Placard com o Edge escondido (demora alguns segundos). Os jogos do Betclic já estão abaixo.</MudAlert>
+        }
+        else if (snapshot.PlacardNote is { } placardNote)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">Placard indisponível: @placardNote</MudAlert>
+        }
+
+        @if (snapshot.Matches.Count == 0)
+        {
+            <SectionCard>
+                <EmptyState Icon="@Icons.Material.Outlined.SportsSoccer" Title="Sem jogos agora" Text="Não há jogos de futebol com odds de resultado final disponíveis neste momento." />
+            </SectionCard>
+        }
+        else
+        {
+            IReadOnlyList<OddsMatchDto> visible = Visible(snapshot);
+            <div class="fz-tiles">
+                <StatTile Index="0" Label="Jogos" Value="@snapshot.Matches.Count.ToString(Pt)" Sub="@($"{snapshot.Source} · atualizado às {snapshot.FetchedAt.ToLocalTime():HH:mm}")" />
+                <StatTile Index="1" Label="Margem média" Value="@((snapshot.Matches.Average(m => m.Margin) * 100).ToString("0.0", Pt) + "%")" Sub="o que a casa leva, em média, em cada jogo" />
+                <StatTile Index="2" Label="Menor margem" Value="@((snapshot.Matches.Min(m => m.Margin) * 100).ToString("0.0", Pt) + "%")" Tone="StatTone.Accent" Sub="onde a casa leva menos" />
+            </div>
+
+            <SectionCard Title="Onde a casa leva menos" Subtitle="Os cinco jogos com a margem mais baixa. Uma margem baixa é um preço melhor, não uma previsão." Index="3">
+                <div class="fz-lowmargin">
+                    @foreach (OddsMatchDto match in snapshot.Matches.OrderBy(m => m.Margin).Take(5))
+                    {
+                        <button type="button" class="fz-lowmargin-row" @onclick="@(() => CompareAsync(match))">
+                            <span>@match.Home - @match.Away<small>@match.Competition · @match.Start.ToLocalTime().ToString("ddd dd/MM HH:mm", Pt)</small></span>
+                            <b>@((match.Margin * 100).ToString("0.0", Pt))%</b>
+                        </button>
+                    }
+                </div>
+            </SectionCard>
+
+            <SectionCard Title="Jogos" Index="4" Flush="true">
+                <Actions>
+                    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Filtrar equipa ou competição" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Style="min-width:260px" />
+                </Actions>
+                <ChildContent>
+                <MudTable Items="visible" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="OddsMatchDto">
+                    <HeaderContent>
+                        <MudTh>Jogo</MudTh>
+                        <MudTh>Quando</MudTh>
+                        <MudTh Style="text-align:right">1</MudTh>
+                        <MudTh Style="text-align:right">X</MudTh>
+                        <MudTh Style="text-align:right">2</MudTh>
+                        <MudTh Style="text-align:right">Margem</MudTh>
+                        <MudTh Style="text-align:right">Placard (1 · X · 2)</MudTh>
+                        <MudTh></MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Home - @context.Away<MudText Typo="Typo.caption" Class="symbol-name">@context.Competition</MudText></MudTd>
+                        <MudTd>@context.Start.ToLocalTime().ToString("ddd dd/MM HH:mm", Pt)</MudTd>
+                        <MudTd Style="text-align:right">@context.HomeOdds.ToString("0.00", Pt)</MudTd>
+                        <MudTd Style="text-align:right">@context.DrawOdds.ToString("0.00", Pt)</MudTd>
+                        <MudTd Style="text-align:right">@context.AwayOdds.ToString("0.00", Pt)</MudTd>
+                        <MudTd Style="text-align:right">@((context.Margin * 100).ToString("0.0", Pt))%</MudTd>
+                        <MudTd Style="text-align:right">
+                            @if (context.Placard is { } quote)
+                            {
+                                <span class="@Better(quote, quote.HomeOdds, context.HomeOdds)">@quote.HomeOdds.ToString("0.00", Pt)</span>
+                                <span> · </span>
+                                <span class="@Better(quote, quote.DrawOdds, context.DrawOdds)">@quote.DrawOdds.ToString("0.00", Pt)</span>
+                                <span> · </span>
+                                <span class="@Better(quote, quote.AwayOdds, context.AwayOdds)">@quote.AwayOdds.ToString("0.00", Pt)</span>
+                                <MudText Typo="Typo.caption" Class="symbol-name">margem @((quote.Margin * 100).ToString("0.0", Pt))%@(quote.Suspicious ? " · diferença grande, confirma o jogo" : string.Empty)</MudText>
+                            }
+                            else
+                            {
+                                <span class="symbol-name">-</span>
+                            }
+                        </MudTd>
+                        <MudTd Style="text-align:right"><MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => CompareAsync(context))">Comparar</MudButton></MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent><MudText Class="pa-4" Color="Color.Secondary">Nenhum jogo corresponde ao filtro.</MudText></NoRecordsContent>
+                </MudTable>
+                </ChildContent>
+            </SectionCard>
+
+            @if (snapshot.PlacardOnly is { Count: > 0 } unpaired)
+            {
+                <SectionCard Title="Só no Placard" Subtitle="Jogos que não encontrei no Betclic com a mesma hora e as mesmas equipas. Não os emparelhei de propósito: um par errado mostraria um preço melhor que não existe." Index="5" Flush="true">
+                    <MudTable Items="unpaired" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="OddsMatchDto">
+                        <HeaderContent>
+                            <MudTh>Jogo</MudTh>
+                            <MudTh>Quando</MudTh>
+                            <MudTh Style="text-align:right">1</MudTh>
+                            <MudTh Style="text-align:right">X</MudTh>
+                            <MudTh Style="text-align:right">2</MudTh>
+                            <MudTh Style="text-align:right">Margem</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd>@context.Home - @context.Away<MudText Typo="Typo.caption" Class="symbol-name">@context.Competition</MudText></MudTd>
+                            <MudTd>@context.Start.ToLocalTime().ToString("ddd dd/MM HH:mm", Pt)</MudTd>
+                            <MudTd Style="text-align:right">@context.HomeOdds.ToString("0.00", Pt)</MudTd>
+                            <MudTd Style="text-align:right">@context.DrawOdds.ToString("0.00", Pt)</MudTd>
+                            <MudTd Style="text-align:right">@context.AwayOdds.ToString("0.00", Pt)</MudTd>
+                            <MudTd Style="text-align:right">@((context.Margin * 100).ToString("0.0", Pt))%</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </SectionCard>
+            }
+        }
+    }
+
+    <div class="fz-note mt-2">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <div>
+            <strong>De onde vêm as odds:</strong> o Betclic vem da página pública deles (um pedido de cada vez, guardado 10 minutos; o `robots.txt` permite estas páginas).
+            O Placard só mostra odds depois de a página correr programas no browser, por isso a app abre o Microsoft Edge escondido neste computador, lê o texto da página pública (sem entrar na conta e sem usar nenhuma chave) e fecha-o. Lê a página inicial e a de futebol de Portugal, por isso só aparecem os jogos que o Placard destaca aí, e fica guardado 15 minutos.
+            O ESC Online bloqueia pedidos automáticos e o Bwin só serve um mercado diferente (2UP, com pagamento antecipado), cujos preços não são comparáveis; o Solverde não está ligado. Esses entram à mão no botão Comparar.
+        </div>
+    </div>
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private OddsSnapshot? _snapshot;
+    private string? _blocked;
+    private string? _error;
+    private string? _search;
+    private bool _loading;
+    private bool _placardLoading;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _blocked = (await Api.GetBetsAsync(_cts.Token)).BlockedReason;
+
+            if (_blocked is null)
+            {
+                _snapshot = await Api.GetOddsAsync(refresh, _cts.Token);
+                _ = LoadPlacardAsync(refresh);
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadPlacardAsync(bool force)
+    {
+        _placardLoading = true;
+
+        try
+        {
+            _snapshot = await Api.RefreshPlacardAsync(force, _cts.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _placardLoading = false;
+
+            if (!_cts.IsCancellationRequested)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private static string Better(OddsQuote quote, double other, double mine) => other > mine && !quote.Suspicious ? "fz-gain" : string.Empty;
+
+    private IReadOnlyList<OddsMatchDto> Visible(OddsSnapshot snapshot) => string.IsNullOrWhiteSpace(_search)
+        ? snapshot.Matches
+        : snapshot.Matches.Where(m => $"{m.Home} {m.Away} {m.Competition}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private Task CompareAsync(OddsMatchDto match)
+    {
+        DialogParameters<OddsCompareDialog> parameters = new() { { x => x.Match, match } };
+        return DialogService.ShowAsync<OddsCompareDialog>(string.Empty, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

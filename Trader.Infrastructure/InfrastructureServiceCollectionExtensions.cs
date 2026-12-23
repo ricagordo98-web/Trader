@@ -1,3 +1,6 @@
+using Trader.Infrastructure.Accounts;
+using Trader.Infrastructure.Bets;
+using Trader.Infrastructure.LongTerm;
 using Trader.Infrastructure.TradingSystem;
 using Trader.Infrastructure.Arena;
 using Trader.Infrastructure.Assistant;
@@ -78,6 +81,37 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRotationService, RotationService>();
         services.AddScoped<IIntradayBacktestService, IntradayBacktestService>();
         services.AddScoped<IJournalService, JournalService>();
+        services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<ICorePlanService, CorePlanService>();
+        services.AddScoped<IBetsService, BetsService>();
+        services.AddScoped<IEuroMillionsService, EuroMillionsService>();
+        services.AddHttpClient<IEuroMillionsArchive, EuroMillionsArchiveClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.euro-millions.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddHttpClient<IEuroDreamsArchive, EuroDreamsArchiveClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.euro-millions.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddScoped<IEuroDreamsService, EuroDreamsService>();
+        services.AddScoped<EuroDreamsSyncService>();
+        services.AddHttpClient<IBetclicPage, BetclicPageClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://www.betclic.pt/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddOptions<PlacardOptions>();
+        services.AddSingleton<IPlacardPage, PlacardEdgePage>();
+        services.AddScoped<IOddsService, OddsService>();
+        services.AddOptions<EuroMillionsSyncOptions>();
+        services.AddScoped<EuroMillionsSyncService>();
+        services.AddHostedService<EuroMillionsSyncWorker>();
+        services.AddHostedService<BetReminderWorker>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();

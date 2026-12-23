@@ -1,3 +1,4 @@
+@page "/"
 @page "/session"
 @using System.Globalization
 @using Trader.Core.Intraday
@@ -5,16 +6,15 @@
 @inject TraderApiClient Api
 @inject IDialogService DialogService
 
-<PageTitle>Sessão · Trader</PageTitle>
+<PageTitle>Hoje · Financer</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.False" Class="pa-4 page-fade">
-    <div class="d-flex align-center flex-wrap gap-3 mb-1">
-        <MudText Typo="Typo.h4">Sessão</MudText>
-        <MudSpacer />
-        <MudText Typo="Typo.caption" Class="symbol-name">Atualiza sozinho a cada 30 s · @(_updated is { } at ? $"última leitura {at.ToLocalTime():HH:mm:ss}" : "a carregar…")</MudText>
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">Atualizar</MudButton>
-    </div>
-    <MudText Typo="Typo.body2" Class="symbol-name mb-3">O essencial do dia de negociação num só ecrã: mercados abertos, eventos que aí vêm, o que se está a mexer, as tuas ideias e as tuas trades.</MudText>
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="@Today()" Title="Hoje" Subtitle="O teu dia num só ecrã: as tuas contas, se o teu sistema te deixa operar, os mercados, os eventos que aí vêm e as tuas trades.">
+        <Actions>
+            <MudText Typo="Typo.caption" Class="symbol-name">@(_updated is { } at ? $"Atualizado às {at.ToLocalTime():HH:mm:ss}" : "A carregar…")</MudText>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync" Disabled="_loading">Atualizar</MudButton>
+        </Actions>
+    </PageHeader>
 
     @if (_error is not null)
     {
@@ -24,6 +24,53 @@
     @if (_riskWarning is not null)
     {
         <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-3">@_riskWarning</MudAlert>
+    }
+
+    @if (_system is { } system)
+    {
+        @if (!system.PlanExists)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4">
+                Ainda não tens um plano de trading escrito. Antes de arriscar dinheiro real, define-o em <MudLink Href="/system" Typo="Typo.body2">O meu sistema</MudLink>.
+            </MudAlert>
+        }
+        else if (!system.CanTrade)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4">
+                O teu sistema não te deixa abrir trades agora: @string.Join(" ", system.Blockers) <MudLink Href="/system" Color="Color.Inherit" Underline="Underline.Always">Ver sistema</MudLink>
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-4">
+                Podes operar hoje · @system.TradesToday de @system.MaxTradesPerDay trades · @system.OpenPositions de @system.MaxOpenPositions posições · fase @SystemStatistics.PhaseLabel(system.Phase.Phase)
+            </MudAlert>
+        }
+    }
+
+    @if (_accounts.Count > 0)
+    {
+        <div class="fz-tiles">
+            @if (_netWorth is { } worth)
+            {
+                <StatTile Index="0" Label="Património" Value="@($"{worth.Total.ToString("N2", Pt)} {worth.Currency}")" Tone="@(worth.BettingShare > NetWorthCalculator.BettingShareWarning ? StatTone.Warning : StatTone.Accent)"
+                          Sub="@WorthText(worth)" />
+            }
+
+            @for (int i = 0; i < _accounts.Count; i++)
+            {
+                TradingAccountDto account = _accounts[i];
+                <StatTile Index="@(i + 1)" Label="@($"{account.Name} · {AccountPurposes.Label(account.Purpose)}")" Value="@($"{account.Summary.Balance.ToString("N2", Pt)} {account.Currency}")"
+                          Tone="@(account.Summary.TodayPnl == 0 ? StatTone.Neutral : StatTile.ToneOf(account.Summary.TodayPnl))"
+                          Sub="@($"Hoje {account.Summary.TodayPnl.ToString("+#,##0.00;-#,##0.00;0.00", Pt)} · {account.Summary.OpenTrades} abertas · {(account.IsDemo ? "demo" : "real")}")" />
+            }
+        </div>
+    }
+    else if (_accountsLoaded)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+            Separa o teu dinheiro por plataforma e tipo de trading (longo prazo, swing, intraday): <MudLink Href="/accounts" Typo="Typo.body2">cria as tuas contas</MudLink>.
+        </MudAlert>
     }
 
     <div class="session-sessions mb-3">
@@ -44,7 +91,7 @@
     <MudGrid Spacing="3">
         <MudItem xs="12" lg="4">
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Próximos eventos</MudText>
+                <h2 class="fz-card-title mb-3">Próximos eventos</h2>
                 @if (_upcoming.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem eventos com hora conhecida nas próximas 24 h.</MudText>
@@ -64,7 +111,7 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2"><GlossaryTerm Key="halt">Suspensões de negociação</GlossaryTerm> (EUA)</MudText>
+                <h2 class="fz-card-title mb-3"><GlossaryTerm Key="halt">Suspensões de negociação</GlossaryTerm> (EUA)</h2>
                 @if (_halts.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Nenhuma suspensão nas últimas 12 h.</MudText>
@@ -83,7 +130,7 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">As minhas trades abertas</MudText>
+                <h2 class="fz-card-title mb-3">As minhas trades abertas</h2>
                 @if (_trades.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem trades abertas na carteira.</MudText>
@@ -145,7 +192,7 @@
 
         <MudItem xs="12" lg="4">
             <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-3">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Eventos do radar (últimas horas)</MudText>
+                <h2 class="fz-card-title mb-3">Eventos do radar (últimas horas)</h2>
                 @if (_events.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem eventos recentes.</MudText>
@@ -168,7 +215,11 @@
             </MudPaper>
 
             <MudPaper Elevation="0" Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.subtitle1" Class="mb-2">Sugestões ativas (@_suggestions.Count)</MudText>
+                <h2 class="fz-card-title mb-2">Sinais do modelo (@_suggestions.Count)</h2>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <EvidenceBadge Label="Swing" Report="_swingEvidence" />
+                    <EvidenceBadge Label="Intraday" Report="_intradayEvidence" />
+                </div>
                 @if (_suggestions.Count == 0)
                 {
                     <MudText Typo="Typo.body2" Color="Color.Secondary">Sem sugestões abertas.</MudText>
@@ -179,7 +230,7 @@
                     double? price = _prices.GetValueOrDefault(suggestion.Symbol);
                     <MudLink Href="@($"/prediction?suggestion={suggestion.Id}")" Underline="Underline.None" Class="d-block py-1">
                         <div class="d-flex align-center gap-2">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(suggestion.Direction == TradeDirection.Buy ? Color.Success : Color.Error)" Class="ma-0">@(suggestion.Direction == TradeDirection.Buy ? "COMPRAR" : "VENDER")</MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@(suggestion.Direction == TradeDirection.Buy ? Color.Success : Color.Error)" Class="ma-0">@(suggestion.Direction == TradeDirection.Buy ? "sinal compra" : "sinal venda")</MudChip>
                             <MudText Typo="Typo.body2"><SymbolLabel Symbol="@suggestion.Symbol" Name="@suggestion.Name" /></MudText>
                             @if (suggestion.Horizon == SuggestionHorizon.Intraday)
                             {
@@ -211,6 +262,13 @@
     private Dictionary<string, double?> _prices = [];
     private Dictionary<string, CompanyProfile> _profiles = [];
     private IReadOnlyList<InstrumentQuote> _quotes = [];
+    private IReadOnlyList<TradingAccountDto> _accounts = [];
+    private NetWorthSummary? _netWorth;
+    private bool _accountsLoaded;
+    private SystemStatus? _system;
+    private ModelReliabilityReport? _swingEvidence;
+    private ModelReliabilityReport? _intradayEvidence;
+    private DateTimeOffset _evidenceLoadedAt;
     private string? _error;
     private string? _riskWarning;
     private DateTimeOffset? _updated;
@@ -254,8 +312,20 @@
             _suggestions = (await Api.GetSuggestionsAsync(null, true, 30, _cts.Token)).OrderByDescending(s => s.Confidence).Take(8).ToList();
             _trades = (await Api.GetTradesAsync(TradeStatus.Open, _cts.Token)).ToList();
             _riskWarning = (await Api.GetDailyRiskAsync(_cts.Token))?.Message;
+            _accounts = await Api.GetTradingAccountsAsync(false, _cts.Token);
+            _accountsLoaded = true;
+            double betting = Math.Max(0, (await Api.GetBetsAsync(_cts.Token)).Cash.EstimatedBalance);
+            _system = await Api.GetSystemStatusAsync(_cts.Token);
+
+            if (DateTimeOffset.UtcNow - _evidenceLoadedAt > TimeSpan.FromMinutes(30))
+            {
+                _swingEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Swing, _cts.Token);
+                _intradayEvidence = await Api.GetReliabilityAsync(SuggestionHorizon.Intraday, _cts.Token);
+                _evidenceLoadedAt = DateTimeOffset.UtcNow;
+            }
             _quotes = await Api.GetInstrumentsAsync(_cts.Token, native: true);
             _prices = _quotes.ToDictionary(q => q.Symbol, q => q.Price);
+            _netWorth = NetWorthCalculator.Calculate(_accounts, _trades, _prices, betting);
 
             CalendarFeed calendar = await Api.GetCalendarAsync(2, _cts.Token);
             _upcoming = CalendarTimes.Upcoming(calendar.Events, DateTimeOffset.UtcNow, TimeSpan.FromHours(24)).Take(8).ToList();
@@ -279,6 +349,19 @@
         InstrumentQuote quote = _quotes.FirstOrDefault(q => q.Symbol == symbol) ?? new InstrumentQuote(symbol, name, AssetClass.Stock, "USD", null, null, null, []);
         DialogParameters<ChartDialog> parameters = new() { { x => x.Quote, quote } };
         return DialogService.ShowAsync<ChartDialog>(symbol, parameters, new DialogOptions { FullScreen = true, CloseButton = true, CloseOnEscapeKey = true });
+    }
+
+    private static string WorthText(NetWorthSummary worth)
+    {
+        string parts = string.Join(" · ", worth.Items.Where(i => worth.Total > 0).Select(i => $"{i.Label} {(i.Value / worth.Total).ToString("P0", Pt)}"));
+        string warning = worth.BettingShare > NetWorthCalculator.BettingShareWarning ? " · atenção: as apostas pesam mais de 10%" : string.Empty;
+        return parts + warning + (worth.SkippedAccounts > 0 ? $" · {worth.SkippedAccounts} conta(s) noutra moeda não contadas" : string.Empty);
+    }
+
+    private static string Today()
+    {
+        string text = DateTime.Now.ToString("dddd, d 'de' MMMM", Pt);
+        return char.ToUpper(text[0], Pt) + text[1..];
     }
 
     private static string Countdown(DateTimeOffset time) =>

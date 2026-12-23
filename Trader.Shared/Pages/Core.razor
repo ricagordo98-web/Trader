@@ -1,0 +1,294 @@
+@page "/core"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Longo prazo · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="Operar" Title="Longo prazo"
+                Subtitle="O núcleo do teu dinheiro: comprar ETFs largos e baratos todos os meses e deixar o tempo trabalhar. Sem previsões e sem tentar adivinhar o momento: a única decisão é a divisão que defines e a regularidade." />
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_loaded && _accounts.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            Ainda não tens uma conta de longo prazo. <MudLink Href="/accounts" Typo="Typo.body2">Cria-a em Contas</MudLink> (por exemplo, Trading 212) para registares aqui as compras.
+        </MudAlert>
+    }
+
+    @{
+        double invested = _holdings.Sum(h => h.Cost);
+        double current = _holdings.Sum(h => ValueOf(h) ?? h.Cost);
+        double result = current - invested;
+    }
+    <div class="fz-tiles">
+        <StatTile Index="0" Label="Investido" Value="@Money(invested)" Sub="@($"{_holdings.Count} {(_holdings.Count == 1 ? "ativo" : "ativos")} em carteira")" />
+        <StatTile Index="1" Label="Valor atual" Value="@Money(current)" Sub="ao último preço conhecido" />
+        <StatTile Index="2" Label="Resultado" Value="@(invested > 0 ? result.ToString("+#,##0.00;-#,##0.00;0.00", Pt) + " " + _currency : "—")" Tone="@(invested > 0 ? StatTile.ToneOf(result) : StatTone.Neutral)"
+                  Sub="@(invested > 0 ? ((current / invested - 1) * 100).ToString("+0.0;-0.0;0.0", Pt) + "% sobre o investido" : "sem compras registadas")" />
+        <StatTile Index="3" Label="Contribuição mensal" Value="@Money(_savedPlan.MonthlyContribution)" Tone="StatTone.Accent" Sub="@(_savedPlan.Targets.Count == 0 ? "ainda sem plano" : string.Join(" · ", _savedPlan.Targets.Select(t => $"{t.Symbol} {t.Percent.ToString("0.#", Pt)}%")))" />
+    </div>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="5">
+            <SectionCard Title="O meu plano" Subtitle="Poucos ETFs, diversificados e baratos. Para a maioria das pessoas, um só ETF mundial chega." Index="4">
+                <MudNumericField T="double" @bind-Value="_contribution" Label="Contribuição mensal" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Class="mb-3" />
+
+                @for (int i = 0; i < _targets.Count; i++)
+                {
+                    TargetRow row = _targets[i];
+                    <div class="d-flex align-center gap-2 mb-2">
+                        <MudAutocomplete T="string" @bind-Value="row.Symbol" Label="Ativo" SearchFunc="SearchSymbols" CoerceValue="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="flex:2" />
+                        <MudNumericField T="double" @bind-Value="row.Percent" Label="%" Min="0" Max="100" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="flex:1" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Remover ativo" OnClick="@(() => _targets.Remove(row))" />
+                    </div>
+                }
+
+                <div class="d-flex align-center flex-wrap gap-2 mt-3">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _targets.Add(new TargetRow()))">Adicionar ativo</MudButton>
+                    @if (_targets.Count == 0 && _symbols.Contains("VWCE.DE"))
+                    {
+                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="UseSimplePlan">Começar com 100% VWCE.DE</MudButton>
+                    }
+                    <MudSpacer />
+                    <MudText Typo="Typo.caption" Color="@(Math.Abs(_targets.Sum(t => t.Percent) - 100) < 0.01 || _targets.Count == 0 ? Color.Default : Color.Error)">Total @_targets.Sum(t => t.Percent).ToString("0.##", Pt)%</MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SavePlanAsync">Guardar plano</MudButton>
+                </div>
+                <MudText Typo="Typo.caption" Class="symbol-name d-block mt-3">Confirma na tua corretora que o ETF está disponível e sem comissões.</MudText>
+            </SectionCard>
+        </MudItem>
+
+        <MudItem xs="12" lg="7">
+            <SectionCard Title="O que comprar este mês" Subtitle="Compra primeiro o que está abaixo do alvo e nunca vende." Index="5">
+                @if (_savedPlan.Targets.Count == 0)
+                {
+                    <EmptyState Icon="@Icons.Material.Outlined.Savings" Title="Guarda um plano primeiro" Text="Com o plano guardado, vês aqui como dividir a contribuição deste mês." />
+                }
+                else
+                {
+                    <MudNumericField T="double" @bind-Value="_thisMonth" Label="Contribuição deste mês" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Style="max-width:240px" Class="mb-3" />
+                    <MudTable Items="Suggestion" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="CoreBuyLine">
+                        <HeaderContent>
+                            <MudTh>Ativo</MudTh>
+                            <MudTh Style="text-align:right">Valor a comprar</MudTh>
+                            <MudTh Style="text-align:right">Unidades (aprox.)</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd><SymbolLabel Symbol="@context.Symbol" /></MudTd>
+                            <MudTd Style="text-align:right"><span class="fz-figure">@Money(context.Amount)</span></MudTd>
+                            <MudTd Style="text-align:right">@(context.Quantity?.ToString("0.####", Pt) ?? "—")</MudTd>
+                            <MudTd Style="text-align:right">
+                                @if (context.Amount > 0 && _accounts.Count > 0)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => RegisterAsync(context))">Registar compra</MudButton>
+                                }
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                    <MudText Typo="Typo.caption" Class="symbol-name d-block mt-3">As unidades usam o último preço conhecido; na corretora o preço pode ser diferente.</MudText>
+                }
+            </SectionCard>
+
+            <SectionCard Title="O que tenho" Index="6" Flush="true">
+                @if (_holdings.Count == 0)
+                {
+                    <EmptyState Icon="@Icons.Material.Outlined.Inventory2" Title="Ainda sem compras" Text="Quando registares a primeira compra numa conta de longo prazo, aparece aqui com o resultado e o peso contra o alvo." />
+                }
+                else
+                {
+                    <MudTable Items="_holdings" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm" T="CoreHolding">
+                        <HeaderContent>
+                            <MudTh>Ativo</MudTh>
+                            <MudTh Style="text-align:right">Investido</MudTh>
+                            <MudTh Style="text-align:right">Valor</MudTh>
+                            <MudTh Style="text-align:right">Resultado</MudTh>
+                            <MudTh Style="text-align:right">Peso / alvo</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            @{
+                                double? value = ValueOf(context);
+                                double? weight = value is { } v && _targetValueTotal > 0 && Target(context.Symbol) is not null ? v / _targetValueTotal * 100 : null;
+                            }
+                            <MudTd><SymbolLabel Symbol="@context.Symbol" Name="@context.Name" /></MudTd>
+                            <MudTd Style="text-align:right">@Money(context.Cost)</MudTd>
+                            <MudTd Style="text-align:right">@(value is { } val ? Money(val) : "—")</MudTd>
+                            <MudTd Style="text-align:right">
+                                @if (value is { } now)
+                                {
+                                    <span class="@(now >= context.Cost ? "fz-gain" : "fz-loss")">@((now - context.Cost).ToString("+#,##0.00;-#,##0.00;0.00", Pt)) (@(((now / context.Cost - 1) * 100).ToString("+0.0;-0.0;0.0", Pt))%)</span>
+                                }
+                            </MudTd>
+                            <MudTd Style="text-align:right">@(weight is { } w ? $"{w.ToString("0.#", Pt)}%" : "—") / @(Target(context.Symbol) is { } t ? $"{t.Percent.ToString("0.#", Pt)}%" : "fora do plano")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </SectionCard>
+        </MudItem>
+    </MudGrid>
+
+    <div class="fz-note mt-2">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <div><strong>O que os nossos testes mostraram:</strong> nenhuma rotação de ETFs bateu o SPY em retorno (só reduziu quedas), e regras de swing simples não deram margem depois de custos. Por isso o núcleo é simples: regular, diversificado e barato. Mais detalhe em <MudLink Href="/rotation" Typo="Typo.body2">Laboratório → Rotação de ETFs</MudLink>.</div>
+    </div>
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private sealed class TargetRow
+    {
+        public string? Symbol { get; set; }
+        public double Percent { get; set; }
+    }
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly List<TargetRow> _targets = [];
+    private IReadOnlyList<TradingAccountDto> _accounts = [];
+    private IReadOnlyList<CoreHolding> _holdings = [];
+    private IReadOnlyDictionary<string, InstrumentQuote> _quotes = new Dictionary<string, InstrumentQuote>();
+    private HashSet<string> _symbols = [];
+    private CorePlan _savedPlan = new(0, []);
+    private double _contribution;
+    private double _thisMonth;
+    private double _targetValueTotal;
+    private string _currency = "EUR";
+    private string? _error;
+    private bool _loaded;
+    private bool _busy;
+
+    private IReadOnlyList<CoreBuyLine> Suggestion => CoreMath.Suggest(
+        _savedPlan,
+        _savedPlan.Targets.ToDictionary(t => t.Symbol, t => _holdings.Where(h => h.Symbol == t.Symbol).Sum(h => ValueOf(h) ?? 0)),
+        _savedPlan.Targets.ToDictionary(t => t.Symbol, t => PriceInAccountCurrency(t.Symbol)),
+        _thisMonth);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _savedPlan = await Api.GetCorePlanAsync(_cts.Token);
+            _targets.Clear();
+            _targets.AddRange(_savedPlan.Targets.Select(t => new TargetRow { Symbol = t.Symbol, Percent = t.Percent }));
+            _contribution = _savedPlan.MonthlyContribution;
+            _thisMonth = _thisMonth > 0 ? _thisMonth : _contribution;
+
+            _accounts = (await Api.GetTradingAccountsAsync(false, _cts.Token)).Where(a => a.Purpose == AccountPurpose.LongTerm).ToList();
+            _currency = _accounts.FirstOrDefault()?.Currency ?? "EUR";
+            HashSet<long> ids = _accounts.Select(a => a.Id).ToHashSet();
+            IEnumerable<JournalTradeDto> trades = (await Api.GetTradesAsync(TradeStatus.Open, _cts.Token)).Where(t => t.AccountId is { } id && ids.Contains(id));
+            _holdings = CoreMath.Holdings(trades);
+
+            IReadOnlyList<InstrumentQuote> quotes = await Api.GetInstrumentsAsync(_cts.Token, native: true);
+            _quotes = quotes.ToDictionary(q => q.Symbol);
+            _symbols = quotes.Where(q => q.AssetClass is AssetClass.Etf or AssetClass.Stock).Select(q => q.Symbol).ToHashSet();
+            _targetValueTotal = _holdings.Where(h => Target(h.Symbol) is not null).Sum(h => ValueOf(h) ?? 0);
+            _loaded = true;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private CoreTarget? Target(string symbol) => _savedPlan.Targets.FirstOrDefault(t => t.Symbol == symbol);
+
+    private double? PriceInAccountCurrency(string symbol)
+    {
+        if (!_quotes.TryGetValue(symbol, out InstrumentQuote? quote) || quote.Price is not { } price)
+        {
+            return null;
+        }
+
+        if (string.Equals(quote.Currency, _currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return price;
+        }
+
+        CoreHolding? held = _holdings.FirstOrDefault(h => h.Symbol == symbol);
+        return held is null ? null : price * held.LastFxRate;
+    }
+
+    private double? ValueOf(CoreHolding holding) =>
+        _quotes.TryGetValue(holding.Symbol, out InstrumentQuote? quote) ? CoreMath.Value(holding, quote.Price) : null;
+
+    private Task<IEnumerable<string>> SearchSymbols(string value, CancellationToken cancellationToken) =>
+        Task.FromResult(_symbols.Where(s => string.IsNullOrWhiteSpace(value) || s.Contains(value, StringComparison.OrdinalIgnoreCase)).Order().Take(30));
+
+    private void UseSimplePlan()
+    {
+        _targets.Clear();
+        _targets.Add(new TargetRow { Symbol = "VWCE.DE", Percent = 100 });
+    }
+
+    private async Task SavePlanAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            CorePlan plan = new(_contribution, _targets.Where(t => !string.IsNullOrWhiteSpace(t.Symbol)).Select(t => new CoreTarget(t.Symbol!, t.Percent)).ToList());
+            string? error = await Api.SaveCorePlanAsync(plan, _cts.Token);
+
+            if (error is not null)
+            {
+                Snackbar.Add(error, Severity.Error);
+                return;
+            }
+
+            Snackbar.Add("Plano guardado.", Severity.Success);
+            _thisMonth = _contribution;
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Não foi possível guardar. Verifica se o servidor está a correr.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RegisterAsync(CoreBuyLine line)
+    {
+        double fx = _quotes.TryGetValue(line.Symbol, out InstrumentQuote? quote) && !string.Equals(quote.Currency, _currency, StringComparison.OrdinalIgnoreCase)
+            ? _holdings.FirstOrDefault(h => h.Symbol == line.Symbol)?.LastFxRate ?? 1
+            : 1;
+        double nativePrice = quote?.Price ?? 0;
+        DialogParameters<CoreBuyDialog> parameters = new()
+        {
+            { x => x.Symbol, line.Symbol },
+            { x => x.Quantity, line.Quantity ?? 0 },
+            { x => x.Price, nativePrice },
+            { x => x.FxRate, fx },
+            { x => x.Accounts, _accounts }
+        };
+        IDialogReference dialog = await DialogService.ShowAsync<CoreBuyDialog>(line.Symbol, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+        DialogResult? result = await dialog.Result;
+
+        if (result is { Canceled: false })
+        {
+            await LoadAsync();
+        }
+    }
+
+    private string Money(double value) => $"{value.ToString("N2", Pt)} {_currency}";
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

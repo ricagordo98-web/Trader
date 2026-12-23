@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Trader.Core.Abstractions;
+using Trader.Core.Accounts;
 using Trader.Core.Journal;
 using Trader.Core.Models;
 using Trader.Infrastructure.Persistence;
@@ -43,6 +44,18 @@ public sealed class JournalService(TraderDbContext dbContext) : IJournalService
             return JournalResult<JournalTradeDto>.Invalid(["A sugestão indicada não existe."]);
         }
 
+        TradingAccount? account = null;
+
+        if (request.AccountId is { } accountId)
+        {
+            account = await FindActiveAccountAsync(userId, accountId, cancellationToken);
+
+            if (account is null)
+            {
+                return JournalResult<JournalTradeDto>.Invalid([AccountMissingError]);
+            }
+        }
+
         string name = await dbContext.Instruments
             .Where(i => i.Symbol == symbol)
             .Select(i => i.Name)
@@ -62,7 +75,8 @@ public sealed class JournalService(TraderDbContext dbContext) : IJournalService
             TakeProfit = request.TakeProfit,
             FxRate = request.FxRate,
             Fees = request.Fees,
-            Platform = request.Platform?.Trim() ?? string.Empty,
+            Platform = account?.Platform ?? request.Platform?.Trim() ?? string.Empty,
+            AccountId = account?.Id,
             Notes = request.Notes?.Trim() ?? string.Empty,
             SuggestionId = request.SuggestionId,
             Status = TradeStatus.Open
@@ -234,6 +248,37 @@ public sealed class JournalService(TraderDbContext dbContext) : IJournalService
         return JournalResult<JournalTradeDto>.Ok(ToDto(trade, await LoadSuggestionsAsync([trade], cancellationToken)));
     }
 
+    public async Task<JournalResult<JournalTradeDto>> SetAccountAsync(string userId, long id, TradeAccountRequest request, CancellationToken cancellationToken)
+    {
+        JournalTrade? trade = await dbContext.JournalTrades.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId, cancellationToken);
+
+        if (trade is null)
+        {
+            return JournalResult<JournalTradeDto>.Missing();
+        }
+
+        if (request.AccountId is { } accountId)
+        {
+            TradingAccount? account = await FindActiveAccountAsync(userId, accountId, cancellationToken);
+
+            if (account is null)
+            {
+                return JournalResult<JournalTradeDto>.Invalid([AccountMissingError]);
+            }
+
+            trade.AccountId = account.Id;
+            trade.Platform = account.Platform;
+        }
+        else
+        {
+            trade.AccountId = null;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return JournalResult<JournalTradeDto>.Ok(ToDto(trade, await LoadSuggestionsAsync([trade], cancellationToken)));
+    }
+
     public async Task<string?> GetImageAsync(string userId, long id, CancellationToken cancellationToken) =>
         await dbContext.JournalTrades.AsNoTracking().Where(t => t.Id == id && t.UserId == userId).Select(t => t.ChartImage).FirstOrDefaultAsync(cancellationToken);
 
@@ -279,6 +324,11 @@ public sealed class JournalService(TraderDbContext dbContext) : IJournalService
 
     private static string AccountKey(string userId) => $"account:{userId}";
 
+    private const string AccountMissingError = "A conta indicada não existe ou está arquivada.";
+
+    private Task<TradingAccount?> FindActiveAccountAsync(string userId, long accountId, CancellationToken cancellationToken) =>
+        dbContext.TradingAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId && a.UserId == userId && !a.Archived, cancellationToken);
+
     private async Task<Dictionary<long, Suggestion>> LoadSuggestionsAsync(IReadOnlyCollection<JournalTrade> trades, CancellationToken cancellationToken)
     {
         long[] ids = trades.Where(t => t.SuggestionId is not null).Select(t => t.SuggestionId!.Value).Distinct().ToArray();
@@ -321,6 +371,7 @@ public sealed class JournalService(TraderDbContext dbContext) : IJournalService
             t.Tags,
             t.Emotion,
             t.ChartImage is not null,
-            t.InitialStopLoss);
+            t.InitialStopLoss,
+            t.AccountId);
     }
 }

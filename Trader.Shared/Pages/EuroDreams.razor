@@ -1,0 +1,159 @@
+@page "/eurodreams"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+
+<PageTitle>EuroDreams e Totoloto · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="Apostas" Title="EuroDreams e Totoloto"
+                Subtitle="Tal como no Euromilhões, cada sorteio é independente e aleatório. Aqui guardas o histórico do EuroDreams, vês as probabilidades exatas e confirmas que o sorteio é justo. O Totoloto fica só com as regras e as probabilidades.">
+        <Actions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudSync" Disabled="_syncing" OnClick="SyncAsync">@(_syncing ? "A atualizar…" : "Atualizar resultados")</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_syncing)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    @if (_sync is { } sync)
+    {
+        <MudAlert Severity="@(sync.Failure is not null ? Severity.Error : sync.Errors.Count > 0 ? Severity.Warning : Severity.Success)" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="@(() => _sync = null)">
+            @(sync.Failure ?? $"Atualizado: {sync.Added} novos sorteios (consultei {sync.YearsFetched} {(sync.YearsFetched == 1 ? "ano" : "anos")}).{(sync.Errors.Count > 0 ? $" {sync.Errors.Count} linhas foram rejeitadas por não cumprirem as regras do jogo." : string.Empty)}")
+        </MudAlert>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    <div class="fz-tiles">
+        <StatTile Index="0" Label="EuroDreams: primeiro prémio" Value="@("1 em " + EuroDreamsOdds.JackpotOneIn.ToString("N0", Pt))" Tone="StatTone.Accent" Sub="6 números de 40 + 1 número de sonho de 5" />
+        <StatTile Index="1" Label="EuroDreams: qualquer prémio" Value="cerca de 1 em 4,7" Sub="segundo a DECO; confirma no regulamento" />
+        <StatTile Index="2" Label="Totoloto: primeiro prémio" Value="@("1 em " + TotolotoFacts.JackpotOneIn.ToString("N0", Pt))" Tone="StatTone.Accent" Sub="5 números de 49 + número da sorte de 13" />
+        <StatTile Index="3" Label="Aposta simples EuroDreams" Value="@(EuroDreamsOdds.TicketPrice.ToString("0.00", Pt) + " €")" Sub="@($"jogar nos 104 sorteios por ano custa {(EuroDreamsOdds.TicketPrice * 104).ToString("N0", Pt)} €")" />
+    </div>
+
+    @if (_stats is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-lg" />
+    }
+    else if (_stats.Draws == 0)
+    {
+        <SectionCard>
+            <EmptyState Icon="@Icons.Material.Outlined.CloudDownload" Title="Ainda não tens sorteios do EuroDreams"
+                        Text="Carrega em «Atualizar resultados» para obteres o histórico desde novembro de 2023. Depois a app verifica sozinha, mas só se já tiveres carregado uma vez.">
+                <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_syncing" OnClick="SyncAsync">Atualizar resultados</MudButton></Actions>
+            </EmptyState>
+        </SectionCard>
+    }
+    else
+    {
+        @if (_recent.Count > 0)
+        {
+            EuroDreamsDrawDto last = _recent[0];
+            <SectionCard Title="Último sorteio do EuroDreams" Subtitle="@last.Date.ToString("dddd, d 'de' MMMM 'de' yyyy", Pt)" Index="4">
+                <div class="fz-balls big">
+                    @foreach (int n in last.Numbers)
+                    {
+                        <span class="fz-ball">@n</span>
+                    }
+                    <span class="fz-balls-sep"></span>
+                    <span class="fz-ball star">@last.Dream</span>
+                </div>
+            </SectionCard>
+        }
+
+        <SectionCard Title="Este histórico é de um sorteio justo?" Subtitle="@($"{_stats.Draws} sorteios desde {_stats.FirstDate:dd/MM/yyyy}. A zona sombreada é o intervalo normal (±2 desvios): é esperado que alguns números fiquem fora só por acaso.")" Index="5">
+            @Test("Números (1 a 40)", _stats.NumbersTest, _stats.Draws)
+            <FrequencyChart Stats="_stats.Numbers" Sigma="@Math.Sqrt(_stats.Draws * 0.15 * 0.85)" AriaLabel="Quantas vezes saiu cada número de 1 a 40" />
+
+            <div class="mt-5">
+                @Test("Número de sonho (1 a 5)", _stats.DreamsTest, _stats.Draws)
+                <FrequencyChart Stats="_stats.Dreams" Sigma="@Math.Sqrt(_stats.Draws * 0.2 * 0.8)" AriaLabel="Quantas vezes saiu cada número de sonho" />
+            </div>
+
+            <p class="fz-card-sub mt-3">Não há números «quentes», «frios» ou «em atraso»: todos têm a mesma hipótese em cada sorteio.</p>
+        </SectionCard>
+    }
+
+    <SectionCard Title="Totoloto" Subtitle="Dois sorteios por semana, à quarta-feira e ao sábado." Index="6">
+        <p class="fz-sub" style="margin-top:0">
+            Escolhes 5 números entre 49 e 1 «número da sorte» entre 13. Para o primeiro prémio é preciso acertar nos cinco números e no número da sorte: 1 em @TotolotoFacts.JackpotOneIn.ToString("N0", Pt).
+            Não encontrei uma fonte de resultados que pudesse verificar, por isso não guardo o histórico: regista as tuas apostas em <MudLink Href="/bets" Typo="Typo.body2">Apostas</MudLink> (tipo «Totoloto») para veres quanto gastas por ano.
+        </p>
+    </SectionCard>
+
+    <div class="fz-note mt-2">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <div>
+            <strong>De onde vêm os dados:</strong> o histórico do EuroDreams vem de um arquivo de terceiros (euro-millions.com), <strong>não oficial</strong>, e cada sorteio é validado contra as regras (segundas e quintas, números de 1 a 40, número de sonho de 1 a 5).
+            As regras e probabilidades vêm de notícias e do regulamento publicado em Diário da República; confirma sempre nos canais oficiais da Santa Casa.
+        </div>
+    </div>
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private EuroDreamsStatsDto? _stats;
+    private IReadOnlyList<EuroDreamsDrawDto> _recent = [];
+    private EuroMillionsSyncResult? _sync;
+    private string? _error;
+    private bool _syncing;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _stats = await Api.GetEuroDreamsStatsAsync(_cts.Token);
+            _recent = (await Api.GetEuroDreamsDrawsAsync(_cts.Token)).Take(5).ToList();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        _sync = null;
+
+        try
+        {
+            _sync = await Api.SyncEuroDreamsAsync(_cts.Token);
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _sync = new EuroMillionsSyncResult(0, 0, 0, [], "Não foi possível atualizar. Verifica a ligação e tenta outra vez.");
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private RenderFragment Test(string title, UniformityTest? test, int draws) => builder =>
+    {
+        string text = test is null
+            ? $"Poucos sorteios ({draws}) para o teste: são precisos pelo menos 100."
+            : $"p = {test.PValue.ToString("0.000", Pt)}. {test.Reading}";
+        builder.AddMarkupContent(0, $"<div class=\"fz-test-title\">{System.Net.WebUtility.HtmlEncode(title)}</div><div class=\"fz-test-text\">{System.Net.WebUtility.HtmlEncode(text)}</div>");
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

@@ -161,7 +161,7 @@ public static class SetupBacktester
 
                 if (stopHit)
                 {
-                    exit = stop;
+                    exit = sign > 0 ? Math.Min(candles[j].Open, stop) : Math.Max(candles[j].Open, stop);
                     exitIndex = j;
                     break;
                 }
@@ -175,7 +175,7 @@ public static class SetupBacktester
             }
 
             double r = sign * (exit - entry) / risk - costR;
-            trades.Add(new SetupBacktestTrade(symbol, direction, candles[i + 1].Time, entry, exit, r));
+            trades.Add(new SetupBacktestTrade(symbol, direction, candles[i + 1].Time, entry, exit, r, risk));
             i = exitIndex;
         }
 

@@ -25,7 +25,7 @@
                             <MudIcon Icon="@IconFor(alert.Kind)" Color="@ColorFor(alert.Kind)" />
                             <div>
                                 <MudText Typo="Typo.body2" Style="@(alert.Unread ? "font-weight:700" : "font-weight:500")">@alert.Title</MudText>
-                                <MudText Typo="Typo.caption" Class="symbol-name">@alert.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")@(IsTrade(alert.Kind) ? " · " + alert.Message : string.Empty)</MudText>
+                                <MudText Typo="Typo.caption" Class="symbol-name">@alert.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")@(IsTrade(alert.Kind) || alert.Kind == AlertKind.BetReminder ? " · " + alert.Message : string.Empty)</MudText>
                             </div>
                         </div>
                     </MudMenuItem>
@@ -67,9 +67,9 @@
             AddCount(lines, market.Count(a => a.Kind == AlertKind.NewSuggestion), "sugestão nova", "sugestões novas", "/prediction", AlertKind.NewSuggestion);
             AddCount(lines, market.Count(a => a.Kind is AlertKind.TakeProfit or AlertKind.StopLoss or AlertKind.Expired), "sugestão fechada", "sugestões fechadas", "/prediction", AlertKind.TakeProfit);
             AddCount(lines, market.Count(a => a.Kind == AlertKind.Radar), "movimento no radar", "movimentos no radar", "/prediction?tab=radar", AlertKind.Radar);
-            AddCount(lines, market.Count(a => a.Kind == AlertKind.Halt), "suspensão de negociação", "suspensões de negociação", "/session", AlertKind.Halt);
+            AddCount(lines, market.Count(a => a.Kind == AlertKind.Halt), "suspensão de negociação", "suspensões de negociação", "/", AlertKind.Halt);
             AddCount(lines, market.Count(a => a.Kind == AlertKind.Calendar), "evento no calendário", "eventos no calendário", "/calendar", AlertKind.Calendar);
-            AddCount(lines, market.Count(a => a.Kind == AlertKind.DailySummary), "resumo do dia", "resumos do dia", "/", AlertKind.DailySummary);
+            AddCount(lines, market.Count(a => a.Kind == AlertKind.DailySummary), "resumo do dia", "resumos do dia", "/news", AlertKind.DailySummary);
 
             return lines;
         }
@@ -231,6 +231,7 @@
         AlertKind.Radar => Icons.Material.Filled.Radar,
         AlertKind.Halt => Icons.Material.Filled.PauseCircle,
         AlertKind.Rule => Icons.Material.Filled.Rule,
+        AlertKind.BetReminder => Icons.Material.Filled.Casino,
         _ => Icons.Material.Filled.AutoGraph
     };
 
@@ -238,7 +239,7 @@
     {
         AlertKind.TakeProfit or AlertKind.TradeTakeProfit => Color.Success,
         AlertKind.StopLoss or AlertKind.TradeStopLoss => Color.Error,
-        AlertKind.PriceTarget or AlertKind.Calendar or AlertKind.Radar or AlertKind.Halt or AlertKind.Rule => Color.Warning,
+        AlertKind.PriceTarget or AlertKind.Calendar or AlertKind.Radar or AlertKind.Halt or AlertKind.Rule or AlertKind.BetReminder => Color.Warning,
         AlertKind.DailySummary => Color.Primary,
         AlertKind.Expired => Color.Default,
         _ => Color.Primary

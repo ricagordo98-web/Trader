@@ -1,0 +1,33 @@
+@using System.Globalization
+
+<div class="fz-ival" role="img" aria-label="@($"Intervalo de {Pct(Low)} a {Pct(High)}, valor {Pct(Value)}")">
+    <div class="fz-ival-track">
+        <span class="fz-ival-zero" style="left:@X(0)%"></span>
+        <span class="fz-ival-zerolabel" style="left:@X(0)%">0%</span>
+        <span class="fz-ival-range" style="left:@X(Math.Min(Low, High))%; width:@Math.Max(0.6, Math.Abs(Percent(High) - Percent(Low))).ToString("0.###", CultureInfo.InvariantCulture)%"></span>
+        <span class="fz-ival-dot" style="left:@X(Value)%"></span>
+    </div>
+    <div class="fz-interval-values">
+        <span>@Pct(Low)</span>
+        <b>@Pct(Value)</b>
+        <span>@Pct(High)</span>
+    </div>
+</div>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    [Parameter] public double Low { get; set; }
+
+    [Parameter] public double High { get; set; }
+
+    [Parameter] public double Value { get; set; }
+
+    private double Bound => Math.Max(0.2, Math.Max(Math.Abs(Low), Math.Abs(High))) * 1.15;
+
+    private double Percent(double v) => (Math.Clamp(v, -Bound, Bound) + Bound) / (2 * Bound) * 100;
+
+    private string X(double v) => Percent(v).ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string Pct(double v) => (v * 100).ToString("+0.0;-0.0;0.0", Pt) + "%";
+}

@@ -1,0 +1,276 @@
+@page "/euromillions"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Euromilhões · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="Apostas" Title="Euromilhões"
+                Subtitle="Cada sorteio é independente e aleatório: os resultados passados não dizem nada sobre os próximos. Esta página guarda o histórico, mostra probabilidades exatas e usa as frequências apenas para confirmar que o sorteio é justo.">
+        <Actions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudSync" Disabled="_syncing" OnClick="SyncAsync">@(_syncing ? "A atualizar…" : "Atualizar resultados")</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_syncing)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+    }
+
+    @if (_sync is { } sync)
+    {
+        <MudAlert Severity="@(sync.Failure is not null ? Severity.Error : sync.Errors.Count > 0 ? Severity.Warning : Severity.Success)" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="@(() => _sync = null)">
+            @if (sync.Failure is not null)
+            {
+                @sync.Failure
+            }
+            else
+            {
+                <span>Atualizado: @sync.Added novos sorteios (consultei @sync.YearsFetched @(sync.YearsFetched == 1 ? "ano" : "anos")).@(sync.Errors.Count > 0 ? $" {sync.Errors.Count} linhas foram rejeitadas por não cumprirem as regras do jogo." : string.Empty)</span>
+            }
+        </MudAlert>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_stats is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="220px" Class="rounded-lg" />
+    }
+    else if (_stats.Draws == 0)
+    {
+        <SectionCard>
+            <EmptyState Icon="@Icons.Material.Outlined.CloudDownload" Title="Ainda não tens sorteios guardados"
+                        Text="Carrega em «Atualizar resultados» para obteres o histórico completo desde 2004 (cerca de 23 pedidos, demora meio minuto). Depois a app verifica sozinha de cada vez que há um sorteio novo.">
+                <Actions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_syncing" OnClick="SyncAsync">Atualizar resultados</MudButton>
+                </Actions>
+            </EmptyState>
+        </SectionCard>
+    }
+    else
+    {
+        <div class="fz-tiles">
+            <StatTile Index="0" Label="Sorteios guardados" Value="@_stats.Draws.ToString("N0", Pt)" Sub="@($"de {_stats.FirstDate:dd/MM/yyyy} a {_stats.LastDate:dd/MM/yyyy}")" />
+            <StatTile Index="1" Label="Primeiro prémio" Value="@("1 em " + EuroMillionsOdds.JackpotOneIn.ToString("N0", Pt))" Tone="StatTone.Accent" Sub="por bilhete" />
+            <StatTile Index="2" Label="Qualquer prémio" Value="@("1 em " + (1 / EuroMillionsOdds.Tiers.Sum(t => t.Probability)).ToString("0.#", Pt))" Sub="por bilhete" />
+            <StatTile Index="3" Label="Retorno médio" Value="menos de 50%" Tone="StatTone.Warning" Sub="de cada euro apostado volta menos de metade" />
+        </div>
+
+        @if (_recent.Count > 0)
+        {
+            EuroMillionsDrawDto last = _recent[0];
+            <SectionCard Title="Último sorteio" Subtitle="@last.Date.ToString("dddd, d 'de' MMMM 'de' yyyy", Pt)" Index="4">
+                <div class="fz-balls big">
+                    @foreach (int n in last.Numbers)
+                    {
+                        <span class="fz-ball">@n</span>
+                    }
+                    <span class="fz-balls-sep"></span>
+                    @foreach (int s in last.Stars)
+                    {
+                        <span class="fz-ball star">@s</span>
+                    }
+                </div>
+            </SectionCard>
+        }
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" lg="7">
+                <SectionCard Title="Este histórico é de um sorteio justo?" Subtitle="Quantas vezes saiu cada número. A zona sombreada é o intervalo normal (±2 desvios): é esperado que 1 ou 2 números fiquem fora dela só por acaso." Index="5">
+                    @Test("Números (1 a 50)", _stats.NumbersTest, _stats.Draws)
+                    <FrequencyChart Stats="_stats.Numbers" Sigma="@Math.Sqrt(_stats.Draws * 0.1 * 0.9)" AriaLabel="Quantas vezes saiu cada número de 1 a 50" />
+
+                    <div class="mt-5">
+                        @Test($"Estrelas (1 a 12, só desde 24/09/2016: {_stats.StarDraws} sorteios)", _stats.StarsTest, _stats.StarDraws)
+                        <FrequencyChart Stats="_stats.Stars" Sigma="@Math.Sqrt(_stats.StarDraws * (1.0 / 6) * (5.0 / 6))" AriaLabel="Quantas vezes saiu cada estrela de 1 a 12" />
+                    </div>
+
+                    <p class="fz-card-sub mt-3">Não há números «quentes», «frios» ou «em atraso»: todos têm exatamente a mesma hipótese em cada sorteio.</p>
+                </SectionCard>
+
+                <SectionCard Title="Últimos sorteios" Index="6" Flush="true">
+                    <div class="fz-draws">
+                        @foreach (EuroMillionsDrawDto draw in _recent)
+                        {
+                            <div class="fz-draw-row">
+                                <span class="fz-draw-date">@draw.Date.ToString("ddd dd/MM/yy", Pt)</span>
+                                <span class="fz-balls">
+                                    @foreach (int n in draw.Numbers)
+                                    {
+                                        <span class="fz-ball sm">@n</span>
+                                    }
+                                    <span class="fz-balls-sep"></span>
+                                    @foreach (int s in draw.Stars)
+                                    {
+                                        <span class="fz-ball sm star">@s</span>
+                                    }
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </SectionCard>
+            </MudItem>
+
+            <MudItem xs="12" lg="5">
+                <SectionCard Title="Probabilidades por bilhete" Subtitle="Cálculo exato para cada um dos 13 prémios." Index="5" Flush="true">
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <thead><tr><th>Acertar</th><th style="text-align:right">Probabilidade</th></tr></thead>
+                        <tbody>
+                            @foreach (PrizeTier tier in EuroMillionsOdds.Tiers)
+                            {
+                                <tr><td>@tier.Numbers @(tier.Numbers == 1 ? "número" : "números") + @tier.Stars @(tier.Stars == 1 ? "estrela" : "estrelas")</td><td style="text-align:right">1 em @tier.OneIn.ToString("N0", Pt)</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                </SectionCard>
+
+                <SectionCard Title="Bilhete aleatório" Index="6">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Casino" OnClick="NewTicket">Gerar bilhete</MudButton>
+                    @if (_ticket is { } ticket)
+                    {
+                        <div class="fz-balls mt-4">
+                            @foreach (int n in ticket.Numbers)
+                            {
+                                <span class="fz-ball">@n</span>
+                            }
+                            <span class="fz-balls-sep"></span>
+                            @foreach (int s in ticket.Stars)
+                            {
+                                <span class="fz-ball star">@s</span>
+                            }
+                        </div>
+                    }
+
+                    <p class="fz-card-sub mt-4">Nenhum bilhete tem mais hipóteses do que outro. A única diferença é que combinações que muita gente joga (por exemplo, só datas até 31) têm mais probabilidade de dividir o prémio com outros.</p>
+                </SectionCard>
+            </MudItem>
+        </MudGrid>
+    }
+
+    <div class="fz-note mt-2">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+        <div>
+            <strong>De onde vêm os resultados:</strong> de um arquivo de terceiros (euro-millions.com), <strong>não oficial</strong>. A app valida cada sorteio contra as regras do jogo (dias de sorteio e intervalo das estrelas em cada época) e rejeita o que não cumprir.
+            Confirma os prémios sempre nos canais oficiais da Santa Casa.
+        </div>
+    </div>
+
+    <details class="fz-details mt-4">
+        <summary>Colar resultados à mão</summary>
+        <div class="fz-details-body">
+            <p class="fz-card-sub" style="margin-top:0">Uma linha por sorteio, como <code>2026-12-16, 5, 12, 23, 34, 45, 3, 9</code>: data, 5 números e 2 estrelas (aceito também 16/12/2026 ou 16-Dec-2026). As linhas rejeitadas aparecem com o motivo.</p>
+            <MudTextField T="string" @bind-Value="_importText" Lines="5" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="Cola aqui os resultados" Class="mb-2" />
+            <MudButton Variant="Variant.Outlined" Disabled="@(_busy || string.IsNullOrWhiteSpace(_importText))" OnClick="ImportAsync">Importar</MudButton>
+
+            @if (_import is { } result)
+            {
+                <MudAlert Severity="@(result.Errors.Count == 0 ? Severity.Success : Severity.Warning)" Dense="true" Class="mt-3">
+                    @result.Added novos, @result.Duplicates já existiam@(result.Errors.Count > 0 ? $", {result.Errors.Count} linhas rejeitadas:" : ".")
+                </MudAlert>
+                @foreach (DrawImportError error in result.Errors.Take(20))
+                {
+                    <MudText Typo="Typo.caption" Class="d-block">Linha @error.Line: @error.Reason <span class="symbol-name">(@error.Text)</span></MudText>
+                }
+            }
+        </div>
+    </details>
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Random _random = new();
+    private EuroMillionsStatsDto? _stats;
+    private IReadOnlyList<EuroMillionsDrawDto> _recent = [];
+    private DrawImportResult? _import;
+    private EuroMillionsSyncResult? _sync;
+    private (int[] Numbers, int[] Stars)? _ticket;
+    private string _importText = string.Empty;
+    private string? _error;
+    private bool _busy;
+    private bool _syncing;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+
+        try
+        {
+            _stats = await Api.GetEuroMillionsStatsAsync(_cts.Token);
+            _recent = (await Api.GetEuroMillionsDrawsAsync(_cts.Token)).Take(10).ToList();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        _sync = null;
+
+        try
+        {
+            _sync = await Api.SyncEuroMillionsAsync(_cts.Token);
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _sync = new EuroMillionsSyncResult(0, 0, 0, [], "Não foi possível atualizar. Verifica a ligação e tenta outra vez.");
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            _import = await Api.ImportEuroMillionsAsync(_importText, _cts.Token);
+
+            if (_import.Added > 0)
+            {
+                _importText = string.Empty;
+                await LoadAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Não foi possível importar. O texto pode ser demasiado grande (máx. 2 MB).", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void NewTicket() => _ticket = EuroMillionsOdds.RandomTicket(_random);
+
+    private RenderFragment Test(string title, UniformityTest? test, int draws) => builder =>
+    {
+        string text = test is null
+            ? $"Poucos sorteios ({draws}) para o teste: são precisos pelo menos 100."
+            : $"p = {test.PValue.ToString("0.000", Pt)}. {test.Reading}";
+        builder.AddMarkupContent(0, $"<div class=\"fz-test-title\">{System.Net.WebUtility.HtmlEncode(title)}</div><div class=\"fz-test-text\">{System.Net.WebUtility.HtmlEncode(text)}</div>");
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}
