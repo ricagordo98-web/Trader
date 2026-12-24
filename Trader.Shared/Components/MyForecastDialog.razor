@@ -1,0 +1,82 @@
+@using System.Globalization
+@inject TraderApiClient Api
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@Match.Home - @Match.Away</MudText>
+    </TitleContent>
+    <DialogContent>
+        <p class="fz-card-sub mb-4">Quanto dás a cada resultado, no tempo regulamentar? Podes mudar até o jogo começar. Isto entra na arena, não é uma aposta.</p>
+
+        <OutcomeBar Label="Mercado" Value="Match.Market" />
+
+        <div class="d-flex gap-2 mt-4">
+            <MudNumericField T="int" @bind-Value="_home" Label="@($"1 · {Match.Home}")" Min="1" Max="98" Immediate="true" Adornment="Adornment.End" AdornmentText="%" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="int" @bind-Value="_draw" Label="X · Empate" Min="1" Max="98" Immediate="true" Adornment="Adornment.End" AdornmentText="%" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudNumericField T="int" @bind-Value="_away" Label="@($"2 · {Match.Away}")" Min="1" Max="98" Immediate="true" Adornment="Adornment.End" AdornmentText="%" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </div>
+
+        <p class="fz-card-sub mt-3">@SumText</p>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_saving || Total != 100)" OnClick="SaveAsync">Guardar previsão</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private int _home;
+    private int _draw;
+    private int _away;
+    private string? _error;
+    private bool _saving;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public MatchForecastDto Match { get; set; } = default!;
+
+    private int Total => _home + _draw + _away;
+
+    private string SumText => Total switch
+    {
+        100 => "Soma 100%: pronto a guardar.",
+        < 100 => $"Soma {Total}%: faltam {100 - Total}.",
+        _ => $"Soma {Total}%: tira {Total - 100}."
+    };
+
+    protected override void OnInitialized()
+    {
+        OutcomeProbabilities start = Match.Mine ?? Match.Market;
+        _home = Math.Max(1, (int)Math.Round(start.Home * 100));
+        _away = Math.Max(1, (int)Math.Round(start.Away * 100));
+        _draw = 100 - _home - _away;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+
+        try
+        {
+            _error = await Api.SaveMyForecastAsync(Match.Id, new SaveForecastRequest(_home / 100.0, _draw / 100.0, _away / 100.0));
+
+            if (_error is null)
+            {
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível guardar. Verifica se o servidor está a correr.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

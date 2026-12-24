@@ -79,6 +79,37 @@ public static class BetsEndpoints
         odds.MapPost("/placard", async (bool? force, IOddsService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.RefreshPlacardAsync(force ?? false, cancellationToken)));
 
+        RouteGroupBuilder forecasts = app.MapGroup("/api/forecasts").RequireAuthorization();
+
+        forecasts.MapGet("/", async (ClaimsPrincipal user, IForecastService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(UserId(user), false, false, cancellationToken)));
+
+        forecasts.MapPost("/refresh", async (ClaimsPrincipal user, IForecastService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(UserId(user), true, false, cancellationToken)));
+
+        forecasts.MapPost("/placard", async (ClaimsPrincipal user, IForecastService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(UserId(user), false, true, cancellationToken)));
+
+        forecasts.MapPut("/{id:long}/mine", async (long id, SaveForecastRequest request, ClaimsPrincipal user, IForecastService service, CancellationToken cancellationToken) =>
+            ToResult(await service.SaveMineAsync(UserId(user), id, request, cancellationToken)));
+
+        forecasts.MapPut("/{id:long}/result", async (long id, SaveMatchResultRequest request, IForecastService service, CancellationToken cancellationToken) =>
+            ToResult(await service.SaveResultAsync(id, request, cancellationToken)));
+
+        RouteGroupBuilder stats = app.MapGroup("/api/match-stats").RequireAuthorization();
+
+        stats.MapGet("/", async (ClaimsPrincipal user, IMatchStatsService service, CancellationToken cancellationToken) =>
+            Results.Ok(await service.GetAsync(UserId(user), cancellationToken)));
+
+        stats.MapGet("/{id:long}", async (long id, ClaimsPrincipal user, IMatchStatsService service, CancellationToken cancellationToken) =>
+            await service.GetMatchAsync(UserId(user), id, cancellationToken) is { } match ? Results.Ok(match) : Results.NotFound());
+
+        stats.MapPost("/{id:long}/bets", async (long id, SaveStatBetRequest request, ClaimsPrincipal user, IMatchStatsService service, CancellationToken cancellationToken) =>
+            ToResult(await service.SaveBetAsync(UserId(user), id, request, cancellationToken)));
+
+        stats.MapDelete("/bets/{id:long}", async (long id, ClaimsPrincipal user, IMatchStatsService service, CancellationToken cancellationToken) =>
+            ToResult(await service.DeleteBetAsync(UserId(user), id, cancellationToken)));
+
         RouteGroupBuilder dreams = app.MapGroup("/api/eurodreams").RequireAuthorization();
 
         dreams.MapGet("/draws", async (IEuroDreamsService service, CancellationToken cancellationToken) =>
@@ -127,6 +158,9 @@ public static class BetsEndpoints
 
     private static string UserId(ClaimsPrincipal user) =>
         user.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new InvalidOperationException("Authenticated user without an identifier.");
+
+    private static IResult ToResult(string? error) =>
+        error is null ? Results.NoContent() : Results.Problem(title: error, statusCode: StatusCodes.Status400BadRequest);
 
     private static IResult ToResult(JournalResult<BetDto> result)
     {

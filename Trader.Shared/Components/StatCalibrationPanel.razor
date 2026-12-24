@@ -1,0 +1,43 @@
+@using System.Globalization
+
+<SectionCard Title="As percentagens batem certo?" Subtitle="Se o modelo diz 70%, deve acontecer cerca de 70% das vezes. Quanto mais perto os dois números, melhor.">
+    <div class="fz-stat-toggle mb-4" role="group" aria-label="Jogos usados">
+        <button type="button" class="@(_live ? string.Empty : "on")" aria-pressed="@(_live ? "false" : "true")" @onclick="@(() => _live = false)">Teste no histórico</button>
+        <button type="button" class="@(_live ? "on" : string.Empty)" aria-pressed="@(_live ? "true" : "false")" @onclick="@(() => _live = true)">Jogos ao vivo</button>
+    </div>
+
+    @if (Bands.Count == 0)
+    {
+        <EmptyState Icon="@Icons.Material.Outlined.Percent" Title="Ainda sem jogos" Text="@(_live ? "Aparece depois do primeiro jogo com previsão guardada." : "Aparece quando a primeira liga estiver carregada.")" />
+    }
+    else
+    {
+        <div class="fz-stat-bands">
+            <div class="head"><span>O modelo deu</span><span>Disse</span><span>Aconteceu</span><span></span><span>Linhas</span></div>
+            @foreach (StatCalibrationBand band in Bands)
+            {
+                <div>
+                    <span>@Percent(band.From) a @Percent(band.To)</span>
+                    <b>@Percent(band.Predicted)</b>
+                    <b>@Percent(band.Actual)</b>
+                    <span class="track" aria-hidden="true"><i style="@($"width:{Css(band.Actual)}")"></i><em style="@($"left:{Css(band.Predicted)}")"></em></span>
+                    <small>@band.Lines.ToString("N0", Pt)</small>
+                </div>
+            }
+        </div>
+        <p class="fz-card-sub mt-3">A barra é o que aconteceu e o traço é o que o modelo disse. Com poucas linhas, diferenças grandes são normais.</p>
+    }
+</SectionCard>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+    private bool _live;
+
+    [Parameter, EditorRequired] public StatOverview Overview { get; set; } = default!;
+
+    private IReadOnlyList<StatCalibrationBand> Bands => _live ? Overview.LiveCalibration : Overview.HistoryCalibration;
+
+    private static string Percent(double value) => (value * 100).ToString("0", Pt) + "%";
+
+    private static string Css(double value) => (value * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+}

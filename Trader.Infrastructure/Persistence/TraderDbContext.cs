@@ -30,6 +30,12 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
     public DbSet<BetTransfer> BetTransfers => Set<BetTransfer>();
     public DbSet<EuroMillionsDraw> EuroMillionsDraws => Set<EuroMillionsDraw>();
     public DbSet<EuroDreamsDraw> EuroDreamsDraws => Set<EuroDreamsDraw>();
+    public DbSet<ForecastMatch> ForecastMatches => Set<ForecastMatch>();
+    public DbSet<MatchForecast> MatchForecasts => Set<MatchForecast>();
+    public DbSet<ValueSignal> ValueSignals => Set<ValueSignal>();
+    public DbSet<StatMatch> StatMatches => Set<StatMatch>();
+    public DbSet<StatForecast> StatForecasts => Set<StatForecast>();
+    public DbSet<StatBet> StatBets => Set<StatBet>();
     public DbSet<Alert> Alerts => Set<Alert>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<ProjectionRecord> ProjectionRecords => Set<ProjectionRecord>();
@@ -162,6 +168,70 @@ public sealed class TraderDbContext(DbContextOptions<TraderDbContext> options) :
             entity.Property(t => t.Direction).HasConversion<string>().HasMaxLength(16);
             entity.Property(t => t.Date).HasConversion(utcTicks);
             entity.Property(t => t.CreatedAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<ForecastMatch>(entity =>
+        {
+            entity.HasIndex(m => m.EventId).IsUnique();
+            entity.HasIndex(m => m.Start);
+            entity.Property(m => m.EventId).HasMaxLength(450).IsRequired();
+            entity.Property(m => m.Source).HasMaxLength(32);
+            entity.Property(m => m.Competition).HasMaxLength(200);
+            entity.Property(m => m.Home).HasMaxLength(200).IsRequired();
+            entity.Property(m => m.Away).HasMaxLength(200).IsRequired();
+            entity.Property(m => m.Start).HasConversion(utcTicks);
+            entity.Property(m => m.OddsAt).HasConversion(utcTicks);
+            entity.HasMany(m => m.Forecasts).WithOne().HasForeignKey(f => f.MatchId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MatchForecast>(entity =>
+        {
+            entity.HasIndex(f => new { f.MatchId, f.Forecaster, f.UserId }).IsUnique();
+            entity.Property(f => f.Forecaster).HasConversion<string>().HasMaxLength(16);
+            entity.Property(f => f.UserId).HasMaxLength(450);
+            entity.Property(f => f.CreatedAt).HasConversion(utcTicks);
+            entity.Property(f => f.Reason).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<ValueSignal>(entity =>
+        {
+            entity.HasIndex(s => new { s.MatchId, s.Outcome }).IsUnique();
+            entity.Property(s => s.Source).HasMaxLength(32);
+            entity.Property(s => s.Reference).HasMaxLength(32);
+            entity.Property(s => s.FirstSeenAt).HasConversion(utcTicks);
+            entity.Property(s => s.LastSeenAt).HasConversion(utcTicks);
+            entity.HasOne(s => s.Match).WithMany().HasForeignKey(s => s.MatchId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StatMatch>(entity =>
+        {
+            entity.HasIndex(m => new { m.LeagueId, m.Season });
+            entity.HasIndex(m => m.Start);
+            entity.Property(m => m.Id).ValueGeneratedNever();
+            entity.Property(m => m.Home).HasMaxLength(200).IsRequired();
+            entity.Property(m => m.Away).HasMaxLength(200).IsRequired();
+            entity.Property(m => m.Referee).HasMaxLength(200);
+            entity.Property(m => m.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(m => m.Start).HasConversion(utcTicks);
+            entity.Property(m => m.StatsTriedAt).HasConversion(utcTicks);
+        });
+
+        modelBuilder.Entity<StatForecast>(entity =>
+        {
+            entity.HasIndex(f => new { f.MatchId, f.Kind }).IsUnique();
+            entity.Property(f => f.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(f => f.UpdatedAt).HasConversion(utcTicks);
+            entity.HasOne(f => f.Match).WithMany().HasForeignKey(f => f.MatchId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<StatBet>(entity =>
+        {
+            entity.HasIndex(b => new { b.UserId, b.MatchId });
+            entity.Property(b => b.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(b => b.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(b => b.Side).HasConversion<string>().HasMaxLength(16);
+            entity.Property(b => b.CreatedAt).HasConversion(utcTicks);
+            entity.HasOne(b => b.Match).WithMany().HasForeignKey(b => b.MatchId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<EuroDreamsDraw>(entity =>

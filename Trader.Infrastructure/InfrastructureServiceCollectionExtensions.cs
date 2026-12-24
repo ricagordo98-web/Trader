@@ -112,6 +112,38 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<EuroMillionsSyncService>();
         services.AddHostedService<EuroMillionsSyncWorker>();
         services.AddHostedService<BetReminderWorker>();
+        services.Configure<FootballDataOptions>(configuration.GetSection(FootballDataOptions.SectionName));
+        services.AddHttpClient(FootballDataResults.ClientName, client =>
+        {
+            client.BaseAddress = new Uri("https://api.football-data.org/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddSingleton<IFootballResults, FootballDataResults>();
+        services.Configure<ReferenceOddsOptions>(configuration.GetSection(ReferenceOddsOptions.SectionName));
+        services.AddHttpClient(ReferenceOdds.ClientName, client =>
+        {
+            client.BaseAddress = new Uri("https://api.the-odds-api.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddSingleton<IReferenceOdds, ReferenceOdds>();
+        services.AddHttpClient(FootballNews.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; PersonalFinanceApp/1.0)");
+        });
+        services.AddSingleton<IFootballNews, FootballNews>();
+        services.AddSingleton<INewsForecaster, NewsForecaster>();
+        services.AddScoped<IForecastService, ForecastService>();
+        services.AddHostedService<ForecastWorker>();
+        services.Configure<MatchStatsOptions>(configuration.GetSection(MatchStatsOptions.SectionName));
+        services.AddHttpClient(MatchStatsFeed.ClientName, client =>
+        {
+            client.BaseAddress = new Uri("https://sports.bzzoiro.com/api/v2/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddSingleton<IMatchStatsFeed, MatchStatsFeed>();
+        services.AddScoped<IMatchStatsService, MatchStatsService>();
+        services.AddHostedService<MatchStatsWorker>();
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<IDatabaseImportService, DatabaseImportService>();

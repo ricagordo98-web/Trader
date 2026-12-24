@@ -15,6 +15,7 @@
 
     <MudNavGroup Title="Apostas" Icon="@Icons.Material.Filled.Casino" Expanded="@IsOpen("bets")" ExpandedChanged="@(open => Set("bets", open))">
         <MudNavLink Href="/bets" Icon="@Icons.Material.Filled.ReceiptLong">Registo e limites</MudNavLink>
+        <MudNavLink Href="/forecasts" Icon="@Icons.Material.Filled.SportsSoccer">Centro de jogos</MudNavLink>
         <MudNavLink Href="/odds" Icon="@Icons.Material.Filled.CompareArrows">Comparador de odds</MudNavLink>
         <MudNavLink Href="/euromillions" Icon="@Icons.Material.Filled.Looks5">Euromilhões</MudNavLink>
         <MudNavLink Href="/eurodreams" Icon="@Icons.Material.Filled.NightsStay">EuroDreams e Totoloto</MudNavLink>
@@ -49,7 +50,7 @@
     private static readonly (string Key, string[] Paths)[] Groups =
     [
         ("trade", ["prediction", "analysis", "core", "journal", "accounts", "system"]),
-        ("bets", ["bets", "odds", "euromillions", "eurodreams"]),
+        ("bets", ["bets", "forecasts", "odds", "euromillions", "eurodreams"]),
         ("markets", ["trading", "charts", "market", "news", "calendar", "community"]),
         ("lab", ["projection", "rotation", "arena"]),
         ("learn", ["learning", "simulator", "help"])

@@ -165,11 +165,6 @@ public static class OddsMatcher
 {
     public static readonly TimeSpan KickoffTolerance = TimeSpan.FromMinutes(10);
 
-    private static readonly HashSet<string> Filler =
-    [
-        "fc", "cf", "sc", "sl", "cd", "ac", "as", "afc", "ud", "cp", "sad", "fk", "sk", "ssc", "de", "da", "do", "di", "del", "the", "club", "clube", "futebol"
-    ];
-
     public static OddsAttachment Attach(IReadOnlyList<OddsMatchDto> matches, IReadOnlyList<OddsEvent> others)
     {
         HashSet<string> used = [];
@@ -217,19 +212,5 @@ public static class OddsMatcher
         return new OddsQuote(other.Source, other.HomeOdds, other.DrawOdds, other.AwayOdds, OddsMath.Market(theirs)!.Overround, big);
     }
 
-    private static HashSet<string> Tokens(string name)
-    {
-        string decomposed = name.Normalize(NormalizationForm.FormD);
-        StringBuilder builder = new();
-
-        foreach (char c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
-            }
-        }
-
-        return builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => !Filler.Contains(t)).ToHashSet();
-    }
+    private static HashSet<string> Tokens(string name) => TeamNames.Tokens(name).ToHashSet();
 }

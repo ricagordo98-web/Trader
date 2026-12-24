@@ -1,0 +1,54 @@
+@using System.Globalization
+
+<div class="fz-stat-tiles" role="group" aria-label="Estatística">
+    @foreach (StatMarketResult item in Results)
+    {
+        <button type="button" class="@(item.Kind == Current.Kind ? "on" : string.Empty)" aria-pressed="@(item.Kind == Current.Kind ? "true" : "false")" @onclick="@(() => _kind = item.Kind)">
+            <span>@StatText.Name(item.Kind)</span>
+            <b>@(item.Home + item.Away)</b>
+            <small>acertou @item.Lines.Count(l => l.Right) de @item.Lines.Count</small>
+        </button>
+    }
+</div>
+
+<SectionCard Title="@($"{StatText.Name(Current.Kind)}: {Current.Home} - {Current.Away}")" Subtitle="O que o modelo dizia antes do jogo e o que aconteceu.">
+    <div class="fz-stat-columns">
+        @foreach (IGrouping<StatSide, StatLineResult> side in Current.Lines.GroupBy(l => l.Side))
+        {
+            <div>
+                <h3>@SideName(side.Key)</h3>
+                @foreach (StatLineResult line in side)
+                {
+                    <div class="@($"fz-stat-result {(line.Right ? "right" : "wrong")}")">
+                        <span>Mais de @line.Line.ToString("0.0", Pt)</span>
+                        <b>@((line.Probability * 100).ToString("0", Pt))%</b>
+                        <small>@(line.Happened ? "Aconteceu" : "Não aconteceu")</small>
+                        <MudIcon Icon="@(line.Right ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)" Size="Size.Small" Title="@(line.Right ? "Modelo certo" : "Modelo errado")" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    <p class="fz-card-sub mt-3">
+        O modelo conta como certo quando deu 50% ou mais a algo que aconteceu, ou menos de 50% a algo que não aconteceu.
+        Neste jogo acertou @All.Count(l => l.Right) de @All.Count linhas; pelas percentagens que deu, eram de esperar cerca de @All.Sum(l => l.Confidence).ToString("0", Pt).
+        Um só jogo diz pouco: a Arena mostra se as percentagens batem certo ao longo de muitos.
+    </p>
+</SectionCard>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+    private StatKind _kind = StatKind.Corners;
+
+    [Parameter, EditorRequired] public IReadOnlyList<StatMarketResult> Results { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Home { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Away { get; set; } = string.Empty;
+
+    private StatMarketResult Current => Results.FirstOrDefault(r => r.Kind == _kind) ?? Results[0];
+
+    private IReadOnlyList<StatLineResult> All => Results.SelectMany(r => r.Lines).ToList();
+
+    private string SideName(StatSide side) => side switch { StatSide.Home => Home, StatSide.Away => Away, _ => "Total do jogo" };
+}

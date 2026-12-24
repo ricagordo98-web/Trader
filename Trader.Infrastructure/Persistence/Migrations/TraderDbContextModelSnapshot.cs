@@ -645,6 +645,360 @@ namespace Trader.Infrastructure.Persistence.Migrations
                     b.ToTable("EuroMillionsDraws");
                 });
 
+            modelBuilder.Entity("Trader.Core.Bets.ForecastMatch", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Away")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AwayGoals")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("AwayOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Competition")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("DrawOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Home")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("HomeGoals")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("HomeOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("ManualResult")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("OddsAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Start")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Voided")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.HasIndex("Start");
+
+                    b.ToTable("ForecastMatches");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.MatchForecast", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Away")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("AwayOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Draw")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("DrawOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Evidence")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Forecaster")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Home")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("HomeOdds")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("MatchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "Forecaster", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("MatchForecasts");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.StatBet", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Line")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("MatchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Over")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Price")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Probability")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId");
+
+                    b.HasIndex("UserId", "MatchId");
+
+                    b.ToTable("StatBets");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.StatForecast", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Average")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("MatchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("StatForecasts");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.StatMatch", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Away")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AwayCards")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayCorners")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayFouls")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayGoals")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AwayId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayOffsides")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayOnTarget")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("AwayShots")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HasStats")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Home")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("HomeCards")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeCorners")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeFouls")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeGoals")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HomeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeOffsides")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeOnTarget")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("HomeShots")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LeagueId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Referee")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RefereeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("RegularStage")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Season")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Start")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("StatsTriedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StatsTries")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Start");
+
+                    b.HasIndex("LeagueId", "Season");
+
+                    b.ToTable("StatMatches");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.ValueSignal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Books")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("FairProbability")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("FirstSeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("LastSeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("MatchId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Price")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "Outcome")
+                        .IsUnique();
+
+                    b.ToTable("ValueSignals");
+                });
+
             modelBuilder.Entity("Trader.Core.Journal.JournalTrade", b =>
                 {
                     b.Property<long>("Id")
@@ -1873,6 +2227,48 @@ namespace Trader.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Trader.Core.Bets.MatchForecast", b =>
+                {
+                    b.HasOne("Trader.Core.Bets.ForecastMatch", null)
+                        .WithMany("Forecasts")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.StatBet", b =>
+                {
+                    b.HasOne("Trader.Core.Bets.StatMatch", "Match")
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.StatForecast", b =>
+                {
+                    b.HasOne("Trader.Core.Bets.StatMatch", "Match")
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.ValueSignal", b =>
+                {
+                    b.HasOne("Trader.Core.Bets.ForecastMatch", "Match")
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Match");
+                });
+
             modelBuilder.Entity("Trader.Core.Models.ArticleSymbol", b =>
                 {
                     b.HasOne("Trader.Core.Models.Article", null)
@@ -1889,6 +2285,11 @@ namespace Trader.Infrastructure.Persistence.Migrations
                         .HasForeignKey("Trader.Core.TradingSystem.TradeRecord", "TradeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Trader.Core.Bets.ForecastMatch", b =>
+                {
+                    b.Navigation("Forecasts");
                 });
 
             modelBuilder.Entity("Trader.Core.Models.Article", b =>

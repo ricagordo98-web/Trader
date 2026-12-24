@@ -1,0 +1,24 @@
+@using System.Globalization
+
+<div class="@($"fz-outcome{(Small ? " small" : string.Empty)}")" role="img" aria-label="@($"{Label}: 1 {Percent(Value.Home)}, X {Percent(Value.Draw)}, 2 {Percent(Value.Away)}")">
+    <span class="fz-outcome-label">@Label</span>
+    <span class="fz-outcome-track">
+        <span class="h" style="@Width(Value.Home)">@Percent(Value.Home)</span>
+        <span class="d" style="@Width(Value.Draw)">@Percent(Value.Draw)</span>
+        <span class="a" style="@Width(Value.Away)">@Percent(Value.Away)</span>
+    </span>
+</div>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    [Parameter, EditorRequired] public OutcomeProbabilities Value { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public bool Small { get; set; }
+
+    private static string Percent(double value) => (value * 100).ToString("0", Pt) + "%";
+
+    private static string Width(double value) => $"flex-grow:{(value * 100).ToString("0.##", CultureInfo.InvariantCulture)}";
+}
