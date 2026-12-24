@@ -1,0 +1,324 @@
+@page "/forecasts/match/{Id:long}"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+
+<PageTitle>@(_match is null ? "Jogo" : $"{_match.Home} - {_match.Away}") · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <MudButton Href="forecasts" StartIcon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" Class="mb-3">Centro de jogos</MudButton>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_loading)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="320px" Class="rounded-lg" />
+    }
+    else if (_blocked is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">@_blocked</MudAlert>
+    }
+    else if (_match is null)
+    {
+        @if (_error is null)
+        {
+            <SectionCard><EmptyState Icon="@Icons.Material.Outlined.SearchOff" Title="Jogo não encontrado" Text="Pode ainda não haver histórico suficiente desta liga." /></SectionCard>
+        }
+    }
+    else if (_match is { } match)
+    {
+        <PageHeader Eyebrow="@match.League" Title="@($"{match.Home} - {match.Away}")"
+                    Subtitle="@($"{match.Start.ToLocalTime().ToString("dddd, d 'de' MMMM, HH:mm", Pt)}.{(match.Referee is { } name ? $" Árbitro: {name}." : match.Open ? " Árbitro: ainda por anunciar." : string.Empty)}")" />
+
+        @if (!match.Open)
+        {
+            @if (match.Results.Count > 0)
+            {
+                <StatResultsView Results="match.Results" Home="@match.Home" Away="@match.Away" />
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-4">@(match.HasForecast
+                    ? "As previsões fecharam no início do jogo. O resultado de cada aposta aparece aqui algumas horas depois do fim, quando saírem as estatísticas."
+                    : "O jogo já começou ou foi alterado, e a app não tem previsões guardadas para ele. Só as guarda se estiver aberta nas 24 horas antes do jogo.")</MudAlert>
+            }
+        }
+        else if (Selected is not { } market)
+        {
+            <SectionCard><EmptyState Icon="@Icons.Material.Outlined.QueryStats" Title="Poucos dados" Text="Uma das equipas ainda tem poucos jogos nesta liga. Precisa de pelo menos 5." /></SectionCard>
+        }
+        else
+        {
+            <div class="fz-stat-tiles" role="group" aria-label="Estatística">
+                @foreach (StatMarketDto item in match.Markets)
+                {
+                    <button type="button" class="@(item.Kind == market.Kind ? "on" : string.Empty)" aria-pressed="@(item.Kind == market.Kind ? "true" : "false")" @onclick="@(() => Select(item.Kind))">
+                        <span>@StatText.Name(item.Kind)</span>
+                        <b>@Number(Total(item))</b>
+                        <small>@Number(item.Expected.Home) - @Number(item.Expected.Away)</small>
+                    </button>
+                }
+            </div>
+
+            <div class="fz-stat-layout">
+                <div>
+                    <SectionCard Title="@StatText.Name(market.Kind)" Subtitle="@Reading(market)">
+                        <Actions>
+                            <div class="fz-stat-toggle" role="group" aria-label="Mais ou menos">
+                                <button type="button" class="@(_over ? "on" : string.Empty)" aria-pressed="@(_over ? "true" : "false")" @onclick="@(() => _over = true)">Mais de</button>
+                                <button type="button" class="@(_over ? string.Empty : "on")" aria-pressed="@(_over ? "false" : "true")" @onclick="@(() => _over = false)">Menos de</button>
+                            </div>
+                        </Actions>
+                        <ChildContent>
+                            <div class="fz-stat-columns">
+                                @foreach (StatSide side in Enum.GetValues<StatSide>())
+                                {
+                                    <div>
+                                        <h3>@SideName(side)</h3>
+                                        @if (!Proven(market, side))
+                                        {
+                                            <p class="fz-stat-unproven">Não passou no teste</p>
+                                        }
+                                        @foreach (double line in StatOdds.Lines(StatOdds.Mean(side, market.Expected)))
+                                        {
+                                            double probability = Probability(market, side, line, _over);
+                                            <button type="button" class="@($"fz-stat-line{(IsPicked(side, line) ? " on" : string.Empty)}")" @onclick="@(() => Pick(side, line))"
+                                                    aria-label="@($"{StatText.Pick(market.Kind, side, line, _over, match.Home, match.Away)}: {Percent(probability)}, odd justa {Odds(1 / probability)}")">
+                                                <span class="fill" style="@($"width:{(probability * 100).ToString("0.#", CultureInfo.InvariantCulture)}%")"></span>
+                                                <span>@(_over ? "+" : "-")@line.ToString("0.0", Pt)</span>
+                                                <b>@Percent(probability)</b>
+                                                <small>@Odds(1 / probability)</small>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <p class="fz-card-sub mt-3">Ao lado da percentagem está a odd justa. Uma odd da casa só compensa se for maior. Toca numa linha para a comparar.</p>
+                        </ChildContent>
+                    </SectionCard>
+
+                    <SectionCard Title="De onde vem este número" Subtitle="Médias dos últimos 10 jogos no campeonato. O modelo usa mais jogos e tem em conta a força dos adversários.">
+                        <div class="fz-stat-why">
+                            <div class="head"><span></span><span>Faz</span><span>Permite</span><span>Últimos jogos (o mais recente primeiro)</span></div>
+                            @Why($"{match.Home}, em geral", market.Home.For, market.Home.Against, market.Home.Recent)
+                            @Why("só em casa", market.Home.VenueFor, market.Home.VenueAgainst, null)
+                            @Why($"{match.Away}, em geral", market.Away.For, market.Away.Against, market.Away.Recent)
+                            @Why("só fora", market.Away.VenueFor, market.Away.VenueAgainst, null)
+                        </div>
+                        <p class="fz-card-sub mt-3">
+                            Média da liga: @Number(market.Expected.AverageHome) em casa e @Number(market.Expected.AverageAway) fora.
+                            @if (StatSettings.For(market.Kind).UsesReferee)
+                            {
+                                <span>@(market.Referee is { } referee
+                                    ? $"Com este árbitro: {Number(referee.Average)} por jogo, em {referee.Matches} jogos."
+                                    : match.Referee is null ? "O árbitro conta neste mercado e ainda não foi anunciado: volta a ver mais perto do jogo." : "Ainda não há jogos deste árbitro no histórico.")</span>
+                            }
+                        </p>
+                    </SectionCard>
+                </div>
+
+                <aside>
+                    <SectionCard Title="Compensa?" Subtitle="Escreve a odd da tua casa para esta aposta.">
+                        <p class="fz-stat-pick">@StatText.Pick(market.Kind, _side, _line, _over, match.Home, match.Away)</p>
+                        <div class="d-flex gap-2 mt-3">
+                            <MudNumericField T="double" Value="_line" ValueChanged="SetLine" Label="Linha" Step="1" Min="@StatOdds.MinLine" Max="@StatOdds.MaxLine" Format="0.0" Culture="Pt" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            <MudNumericField T="double?" @bind-Value="_price" Label="Odd da casa" Step="0.05" Min="@StatOdds.MinPrice" Max="@StatOdds.MaxPrice" Format="0.00" Culture="Pt" Immediate="true" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </div>
+                        <div class="fz-match-goals">
+                            <div><span>Probabilidade</span><b>@Percent(Chosen(market))</b></div>
+                            <div><span>Odd justa</span><b>@Odds(1 / Chosen(market))</b></div>
+                            @if (_price is { } price)
+                            {
+                                StatVerdict verdict = StatText.Verdict(Chosen(market), price, Proven(market, _side));
+                                <div class="@($"fz-stat-verdict {Tone(verdict)}")" aria-live="polite">
+                                    <b>@(((Chosen(market) * price - 1) * 100).ToString("+0.0;-0.0;0.0", Pt))%</b>
+                                    <span>@StatText.Describe(verdict, Chosen(market))</span>
+                                </div>
+                            }
+                        </div>
+
+                        @if (_betError is not null)
+                        {
+                            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_betError</MudAlert>
+                        }
+
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="@(_price is null || _saving)" OnClick="SaveAsync">Guardar em papel</MudButton>
+                        <p class="fz-card-sub mt-3">Não aposta nada: regista a tua escolha para a arena medir se acertas.</p>
+                    </SectionCard>
+
+                    @if (match.Bets.Count > 0)
+                    {
+                        <SectionCard Title="Neste jogo" Flush="true"><StatBetList Bets="match.Bets" OnDelete="DeleteAsync" /></SectionCard>
+                    }
+                </aside>
+            </div>
+        }
+
+        @if (!match.Open && match.Bets.Count > 0)
+        {
+            <SectionCard Title="As tuas apostas em papel" Flush="true"><StatBetList Bets="match.Bets" /></SectionCard>
+        }
+    }
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private StatMatchDetail? _match;
+    private StatKind _kind = StatKind.Corners;
+    private StatSide _side = StatSide.Match;
+    private double _line;
+    private bool _over = true;
+    private double? _price;
+    private string? _error;
+    private string? _betError;
+    private string? _blocked;
+    private bool _loading = true;
+    private bool _saving;
+
+    [Parameter] public long Id { get; set; }
+
+    private StatMarketDto? Selected => _match?.Markets.FirstOrDefault(m => m.Kind == _kind) ?? _match?.Markets.FirstOrDefault();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        await LoadAsync();
+        _loading = false;
+
+        if (Selected is { } market)
+        {
+            Select(market.Kind);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _error = null;
+            _blocked = (await Api.GetBetsAsync(_cts.Token)).BlockedReason;
+            _match = _blocked is null ? await Api.GetMatchStatsAsync(Id, _cts.Token) : null;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Select(StatKind kind)
+    {
+        _kind = kind;
+        _side = StatSide.Match;
+        IReadOnlyList<double> lines = StatOdds.Lines(StatOdds.Mean(_side, Selected!.Expected));
+        _line = lines[lines.Count / 2];
+        _price = null;
+        _betError = null;
+    }
+
+    private void Pick(StatSide side, double line)
+    {
+        _side = side;
+        _line = line;
+        _price = null;
+        _betError = null;
+    }
+
+    private void SetLine(double value) => _line = Math.Clamp(Math.Floor(value) + 0.5, StatOdds.MinLine, StatOdds.MaxLine);
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+
+        try
+        {
+            _betError = await Api.SaveStatBetAsync(Id, new SaveStatBetRequest(Selected!.Kind, _side, _line, _over, _price!.Value), _cts.Token);
+
+            if (_betError is null)
+            {
+                _price = null;
+                await LoadAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _betError = "Não foi possível guardar. Verifica se o servidor está a correr.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(StatBetDto bet)
+    {
+        try
+        {
+            _betError = await Api.DeleteStatBetAsync(bet.Id, _cts.Token);
+            await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _betError = "Não foi possível apagar. Verifica se o servidor está a correr.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private RenderFragment Why(string label, double? made, double? allowed, IReadOnlyList<int>? recent) =>
+        @<div>
+            <span>@label</span>
+            <b>@(made is { } m ? Number(m) : "-")</b>
+            <b>@(allowed is { } a ? Number(a) : "-")</b>
+            <span class="recent">@(recent is null ? string.Empty : string.Join("  ", recent))</span>
+        </div>;
+
+    private string Reading(StatMarketDto market)
+    {
+        double average = market.Expected.AverageHome + market.Expected.AverageAway;
+        double gap = Total(market) / average - 1;
+        string compared = Math.Abs(gap) < 0.05 ? "perto da média da liga" : gap > 0 ? "acima da média da liga" : "abaixo da média da liga";
+        return $"O modelo espera cerca de {Number(Total(market))} no jogo, {compared} ({Number(average)}).";
+    }
+
+    private double Chosen(StatMarketDto market) => Probability(market, _side, _line, _over);
+
+    private bool IsPicked(StatSide side, double line) => _side == side && _line == line;
+
+    private string SideName(StatSide side) => side switch { StatSide.Home => _match!.Home, StatSide.Away => _match!.Away, _ => "Total do jogo" };
+
+    private static double Probability(StatMarketDto market, StatSide side, double line, bool over)
+    {
+        double value = StatOdds.Over(market.Kind, side, market.Expected, line);
+        return over ? value : 1 - value;
+    }
+
+    private static bool Proven(StatMarketDto market, StatSide side) => side == StatSide.Match ? market.MatchProven : market.TeamProven;
+
+    private static double Total(StatMarketDto market) => market.Expected.Home + market.Expected.Away;
+
+    private static string Tone(StatVerdict verdict) => verdict switch { StatVerdict.Value => "good", StatVerdict.Bad => "bad", _ => string.Empty };
+
+    private static string Percent(double value) => (value * 100).ToString("0", Pt) + "%";
+
+    private static string Odds(double value) => value.ToString("0.00", Pt);
+
+    private static string Number(double value) => value.ToString("0.0", Pt);
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

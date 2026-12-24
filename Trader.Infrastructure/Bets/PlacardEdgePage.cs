@@ -22,7 +22,7 @@ public sealed class PlacardEdgePage(IOptions<PlacardOptions> options, ILogger<Pl
         "https://www.placard.pt/apostas/futebol/portugal"
     ];
 
-    private const string LoadedMarker = "Resultado Final";
+    private const string LoadedMarker = ">Resultado Final<";
     private const int Attempts = 4;
 
     private static readonly string[] EdgeLocations =
@@ -36,13 +36,21 @@ public sealed class PlacardEdgePage(IOptions<PlacardOptions> options, ILogger<Pl
     {
         string edge = FindEdge();
         List<string> rendered = [];
+        PlacardUnavailableException? failure = null;
 
         foreach (string url in Pages)
         {
-            rendered.Add(await RenderWithRetryAsync(edge, url, cancellationToken));
+            try
+            {
+                rendered.Add(await RenderWithRetryAsync(edge, url, cancellationToken));
+            }
+            catch (PlacardUnavailableException ex)
+            {
+                failure = ex;
+            }
         }
 
-        return rendered;
+        return rendered.Count == 0 && failure is not null ? throw failure : rendered;
     }
 
     private async Task<string> RenderWithRetryAsync(string edge, string url, CancellationToken cancellationToken)

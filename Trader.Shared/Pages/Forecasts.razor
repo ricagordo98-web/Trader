@@ -1,0 +1,503 @@
+@page "/forecasts"
+@using System.Globalization
+@implements IDisposable
+@inject TraderApiClient Api
+@inject IDialogService DialogService
+
+<PageTitle>Centro de jogos · Financer</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6 page-fade">
+    <PageHeader Eyebrow="Apostas" Title="Centro de jogos"
+                Subtitle="O que é mais provável em cada jogo de futebol e quem prevê melhor. São probabilidades, não palpites: nada aqui te diz para apostar.">
+        <Actions>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" Disabled="@(_loading || _blocked is not null)" OnClick="@(() => LoadAsync(true))">Atualizar</MudButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_loading && _overview is null)
+    {
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="260px" Class="rounded-lg" />
+    }
+    else if (_blocked is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4">
+            @_blocked
+            <div>Enquanto isto durar, a app não te mostra jogos nem previsões. Volta quando acabar.</div>
+        </MudAlert>
+    }
+    else if (_overview is { } overview)
+    {
+        @if (_placardLoading)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">O Betclic não respondeu. A ler os jogos do Placard, pode demorar até 1 minuto.</MudAlert>
+        }
+        else if (overview.OddsFailure is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">@SourceNote(overview)</MudAlert>
+        }
+
+        @if (overview.ResultsFeedNote is { } note)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">@note</MudAlert>
+        }
+
+        <MudTabs Rounded="false" ApplyEffectsToContainer="false" TabPanelsClass="pt-6">
+            <MudTabPanel Text="Jogos">
+                @if (overview.Upcoming.Count == 0)
+                {
+                    <SectionCard>
+                        <EmptyState Icon="@Icons.Material.Outlined.SportsSoccer" Title="Sem jogos agora" Text="Quando houver jogos de futebol com odds de resultado final, aparecem aqui." />
+                    </SectionCard>
+                }
+                else
+                {
+                    IReadOnlyList<MatchForecastDto> visible = Visible(overview);
+                    <div class="fz-match-filters">
+                        <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Filtrar equipa ou competição" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" />
+                        <span>@visible.Count @(visible.Count == 1 ? "jogo" : "jogos")</span>
+                    </div>
+
+                    @if (visible.Count == 0)
+                    {
+                        <SectionCard><EmptyState Icon="@Icons.Material.Outlined.SearchOff" Title="Nenhum jogo corresponde ao filtro" /></SectionCard>
+                    }
+
+                    @foreach (IGrouping<DateTime, MatchForecastDto> day in visible.GroupBy(m => m.Start.ToLocalTime().Date))
+                    {
+                        <h2 class="fz-day">@day.Key.ToString("dddd, d 'de' MMMM", Pt)</h2>
+                        <div class="fz-matches">
+                            @foreach (MatchForecastDto match in day)
+                            {
+                                <article class="fz-match" @key="match.Id">
+                                    <div class="fz-match-meta"><span>@match.Competition</span><b>@match.Start.ToLocalTime().ToString("HH:mm", Pt)</b></div>
+                                    <h3 class="fz-match-teams">@match.Home <i>vs</i> @match.Away</h3>
+                                    <p class="fz-match-reading">@match.Reading</p>
+
+                                    <div class="fz-outcome-heads"><span>1 · @match.Home</span><span>X</span><span>2 · @match.Away</span></div>
+                                    <OutcomeBar Label="Mercado" Value="match.Market" />
+                                    @if (match.Ratings is { } ratings)
+                                    {
+                                        <OutcomeBar Label="Modelo" Value="ratings" Small="true" />
+                                    }
+                                    @if (match.News is { } news)
+                                    {
+                                        <OutcomeBar Label="Notícias" Value="news.Probabilities" Small="true" />
+                                    }
+                                    @if (match.Mine is { } mine)
+                                    {
+                                        <OutcomeBar Label="Tu" Value="mine" Small="true" />
+                                    }
+                                    @if (match.News is { } story)
+                                    {
+                                        <details class="fz-story">
+                                            <summary>@story.Reason</summary>
+                                            <ul>
+                                                @foreach (HeadlineLink headline in story.Headlines)
+                                                {
+                                                    <li><a href="@headline.Url" target="_blank" rel="noopener noreferrer">@headline.Title</a> <small>@headline.Source</small></li>
+                                                }
+                                            </ul>
+                                            <small>Lido por um modelo local em @story.At.ToLocalTime().ToString("dd/MM HH:mm", Pt). Pode enganar-se: confirma na notícia.</small>
+                                        </details>
+                                    }
+
+                                    <div class="fz-match-goals">
+                                        <div><span>Mais de 2,5 golos</span><b>@Percent(match.Goals.Over25)</b></div>
+                                        <div><span>Ambas marcam</span><b>@Percent(match.Goals.BothScore)</b></div>
+                                        <div>
+                                            <span>Resultados mais prováveis</span>
+                                            <b>@string.Join(" · ", match.Goals.TopScores.Select(s => $"{s.Home}-{s.Away} ({Percent(s.Probability)})"))</b>
+                                        </div>
+                                    </div>
+
+                                    <div class="fz-match-foot">
+                                        <small>@match.Source @Odds(match.HomeOdds) · @Odds(match.DrawOdds) · @Odds(match.AwayOdds)</small>
+                                        <div class="d-flex gap-2">
+                                            @if (_stats is { } known && StatLinks.Find(match, known.Upcoming) is { } link)
+                                            {
+                                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Href="@($"forecasts/match/{link.Id}")">Cantos, remates...</MudButton>
+                                            }
+                                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => ForecastAsync(match))">@(match.Mine is null ? "Fazer a minha previsão" : "Mudar a minha")</MudButton>
+                                        </div>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="Estatísticas">
+                @if (_stats is { } stats)
+                {
+                    <StatMatchesPanel Overview="stats" />
+                }
+                else
+                {
+                    <SectionCard><EmptyState Icon="@Icons.Material.Outlined.QueryStats" Title="@(_statsFailed ? "Não consegui carregar as estatísticas" : "A preparar as estatísticas")" /></SectionCard>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="@RadarTitle(overview.Radar)">
+                @if (!overview.Radar.Configured)
+                {
+                    <div class="fz-note mb-4">
+                        <MudIcon Icon="@Icons.Material.Outlined.Key" Size="Size.Small" />
+                        <div>
+                            <strong>O radar precisa de uma chave.</strong> Cria uma conta gratuita em the-odds-api.com e põe a chave em <code>Sources:TheOddsApi:ApiKey</code>, na configuração do servidor.
+                            É de lá que vem o preço justo com que o radar compara o Betclic e o Placard.
+                        </div>
+                    </div>
+                }
+                else if (overview.Radar.Note is { } radarNote)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">@radarNote</MudAlert>
+                }
+
+                <SectionCard Title="Odds acima do preço justo" Subtitle="@RadarSubtitle(overview.Radar)" Flush="@(overview.Radar.Signals.Count > 0)">
+                    @if (overview.Radar.Signals.Count == 0)
+                    {
+                        <EmptyState Icon="@Icons.Material.Outlined.Radar" Title="Nada a assinalar" Text="É o normal na maioria dos dias. Quando uma odd passar o preço justo em pelo menos 3%, aparece aqui." />
+                    }
+                    else
+                    {
+                        <div class="fz-results">
+                            @foreach (ValueSignalDto signal in overview.Radar.Signals)
+                            {
+                                <div class="@($"fz-result{(signal.Fresh ? string.Empty : " fz-small")}")" @key="signal.Id">
+                                    <div class="fz-result-date">@signal.Start.ToLocalTime().ToString("dd/MM HH:mm", Pt)</div>
+                                    <div class="fz-result-teams">
+                                        @OutcomeName(signal)
+                                        <small>@signal.Home - @signal.Away · @signal.Competition</small>
+                                        <small>@(signal.Fresh ? $"visto às {signal.LastSeenAt.ToLocalTime():HH:mm}" : $"visto às {signal.LastSeenAt.ToLocalTime():HH:mm}, pode já ter mudado")</small>
+                                    </div>
+                                    <div class="fz-arena-stat"><span>@signal.Source</span><b>@Odds(signal.Price)</b></div>
+                                    <div class="fz-arena-stat"><span>Preço justo (@signal.Reference)</span><b>@Odds(signal.FairPrice)</b></div>
+                                    <b class="fz-figure">@((signal.Edge * 100).ToString("+0.0", Pt))%</b>
+                                </div>
+                            }
+                        </div>
+                    }
+                </SectionCard>
+
+                <SectionCard Title="O radar tem razão?" Subtitle="Cada sinal conta como 1 unidade apostada em papel, à odd em que apareceu.">
+                    <div class="fz-arena-row">
+                        <div class="fz-arena-verdict" style="grid-column:1/-1">@overview.Radar.Track.Verdict</div>
+                        <div class="fz-arena-stat"><span>Sinais</span><b>@overview.Radar.Track.Signals</b></div>
+                        <div class="fz-arena-stat"><span>Resolvidos</span><b>@overview.Radar.Track.Settled</b></div>
+                        <div class="fz-arena-stat" style="grid-column:span 2"><span>Retorno em papel</span><b>@Signed(overview.Radar.Track.Roi, overview.Radar.Track.RoiMargin, "0.0", 100, "%")</b></div>
+                        <div class="fz-arena-stat" style="grid-column:span 2"><span>Face à odd de fecho</span><b>@Signed(overview.Radar.Track.ClosingValue, null, "0.0", 100, "%")</b></div>
+                    </div>
+                    <p class="fz-card-sub">No estudo com 24 mil jogos, esta ideia não deu lucro provado. Por isso é só em papel, e a odd tem de ser confirmada no site da casa.</p>
+                </SectionCard>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Arena">
+                <SectionCard Title="Quem prevê melhor?" Subtitle="@($"Cada previsor é comparado com o mercado nos mesmos jogos. Só há veredicto a partir de {ForecastArena.MinMatches} jogos, para não confundir sorte com jeito.")">
+                    <div class="fz-arena">
+                        @foreach (ArenaStanding row in overview.Arena)
+                        {
+                            <div class="fz-arena-row">
+                                <div class="fz-arena-who">
+                                    <b>@Name(row.Forecaster)</b>
+                                    <small>@Description(row.Forecaster)</small>
+                                </div>
+                                <div class="fz-arena-stat"><span>Jogos</span><b>@row.Matches</b></div>
+                                <div class="fz-arena-stat"><span>Acertos</span><b>@(row.HitRate is { } hit ? Percent(hit) : "-")</b></div>
+                                <div class="fz-arena-stat"><span>Erro</span><b>@(row.LogLoss?.ToString("0.000", Pt) ?? "-")</b></div>
+                                <div class="fz-arena-stat"><span>Face ao mercado</span><b>@Signed(row.MarketGap, row.GapMargin, "0.000", 1, string.Empty)</b></div>
+                                <div class="fz-arena-stat"><span>Apostas em papel</span><b>@(row.PaperBets == 0 ? "-" : $"{row.PaperBets} · {Signed(row.Roi, row.RoiMargin, "0.0", 100, "%")}")</b></div>
+                                <div class="fz-arena-stat"><span>Face à odd de fecho</span><b>@(row.ClosingValue is null ? "-" : Signed(row.ClosingValue, null, "0.0", 100, "%"))</b></div>
+                                <div class="@($"fz-arena-verdict {Tone(row)}")">@row.Verdict</div>
+                            </div>
+                        }
+                    </div>
+                </SectionCard>
+
+                @if (_stats is { } arena)
+                {
+                    <StatArenaPanel Overview="arena" OnDelete="DeleteStatBetAsync" />
+                }
+
+                <details class="fz-details">
+                    <summary>Como ler estes números</summary>
+                    <div class="fz-details-body fz-card-sub">
+                        <p><strong>Erro:</strong> mede a qualidade das percentagens, não só se acertou. Quanto mais baixo, melhor. Dar 90% a algo que falha custa muito.</p>
+                        <p><strong>Face ao mercado:</strong> a diferença de erro nos mesmos jogos. Abaixo de zero é melhor do que o mercado. O ± é a margem de incerteza.</p>
+                        <p><strong>Apostas em papel:</strong> 1 unidade virtual sempre que o previsor vê pelo menos 5% de vantagem nas odds desse momento.</p>
+                        <p><strong>Face à odd de fecho:</strong> compara a odd apanhada com a última antes do jogo, já sem a margem da casa. Acima de zero de forma consistente é o melhor sinal de que há vantagem.</p>
+                        <p><strong>Notícias:</strong> parte do mercado e só muda até 8 pontos quando as notícias dizem que um jogador está fora, em dúvida ou de regresso. Sem isso, não prevê o jogo.</p>
+                        @if (!overview.NewsEnabled)
+                        {
+                            <p>De momento está desligado: falta o modelo local (<code>Summary:OllamaModel</code>) na configuração do servidor.</p>
+                        }
+                        <p><strong>Aleatório:</strong> é o controlo. Se parecer bom, ainda há poucos jogos para tirar conclusões.</p>
+                    </div>
+                </details>
+            </MudTabPanel>
+
+            <MudTabPanel Text="@(overview.Awaiting.Count == 0 ? "Resultados" : $"Resultados ({overview.Awaiting.Count} por indicar)")">
+                @if (!overview.ResultsFeedConfigured)
+                {
+                    <div class="fz-note mb-4">
+                        <MudIcon Icon="@Icons.Material.Outlined.Key" Size="Size.Small" />
+                        <div>
+                            <strong>Falta a chave dos resultados automáticos.</strong> Cria uma conta gratuita em football-data.org e põe a chave em <code>Sources:FootballData:ApiKey</code>, na configuração do servidor.
+                            Com ela, os resultados das principais ligas entram sozinhos e o modelo próprio começa a prever. Sem ela, indicas os resultados à mão.
+                        </div>
+                    </div>
+                }
+
+                @if (overview.Awaiting.Count > 0)
+                {
+                    <SectionCard Title="Por indicar" Subtitle="Jogos que já acabaram e ainda não têm resultado." Flush="true">
+                        @Rows(overview.Awaiting)
+                    </SectionCard>
+                }
+
+                <SectionCard Title="Últimos resultados" Flush="@(overview.Recent.Count > 0)">
+                    @if (overview.Recent.Count == 0)
+                    {
+                        <EmptyState Icon="@Icons.Material.Outlined.Scoreboard" Title="Ainda não há resultados" Text="Aparecem aqui depois dos primeiros jogos que a app acompanhar." />
+                    }
+                    else
+                    {
+                        @Rows(overview.Recent)
+                    }
+                </SectionCard>
+            </MudTabPanel>
+        </MudTabs>
+
+        <div class="fz-note mt-4">
+            <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+            <div>
+                <strong>De onde vêm as percentagens:</strong> o «Mercado» são as odds do Betclic, ou do Placard quando o Betclic não responde, sem a margem da casa. Os golos são estimados a partir dessas percentagens, por isso são menos certos do que o 1X2.
+                O «Modelo» usa só os golos marcados e sofridos por cada equipa. Num teste com 24 mil jogos, um modelo deste tipo ficou abaixo do mercado, e apostar onde discordava dele perdeu cerca de 10%.
+                @if (overview.ResultsFeedConfigured)
+                {
+                    <span>Football data provided by the Football-Data.org API.</span>
+                }
+            </div>
+        </div>
+    }
+</MudContainer>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private readonly CancellationTokenSource _cts = new();
+    private ForecastOverview? _overview;
+    private string? _blocked;
+    private string? _error;
+    private string? _search;
+    private bool _loading;
+    private bool _placardLoading;
+    private StatOverview? _stats;
+    private bool _statsFailed;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            _blocked = (await Api.GetBetsAsync(_cts.Token)).BlockedReason;
+
+            if (_blocked is null)
+            {
+                _ = LoadStatsAsync();
+                _overview = await Api.GetForecastsAsync(refresh, _cts.Token);
+
+                if (_overview.OddsFailure is not null)
+                {
+                    _ = LoadPlacardAsync();
+                }
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível carregar. Verifica se o servidor está a correr.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadStatsAsync()
+    {
+        try
+        {
+            _stats = await Api.GetMatchStatsAsync(_cts.Token);
+            _statsFailed = false;
+        }
+        catch (HttpRequestException)
+        {
+            _statsFailed = true;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task DeleteStatBetAsync(StatBetDto bet)
+    {
+        try
+        {
+            _error = await Api.DeleteStatBetAsync(bet.Id, _cts.Token);
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Não foi possível apagar. Verifica se o servidor está a correr.";
+        }
+
+        await LoadStatsAsync();
+    }
+
+    private async Task LoadPlacardAsync()
+    {
+        if (_placardLoading)
+        {
+            return;
+        }
+
+        _placardLoading = true;
+
+        try
+        {
+            _overview = await Api.GetForecastsWithPlacardAsync(_cts.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _placardLoading = false;
+
+            if (!_cts.IsCancellationRequested)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private static string SourceNote(ForecastOverview overview) => overview.PlacardNote is { } note
+        ? $"{overview.OddsFailure} O Placard também falhou: {note}"
+        : $"{overview.OddsFailure} Os jogos abaixo vêm do Placard.";
+
+    private static string RadarTitle(RadarOverview radar)
+    {
+        int fresh = radar.Signals.Count(s => s.Fresh);
+        return fresh == 0 ? "Radar de valor" : $"Radar de valor ({fresh})";
+    }
+
+    private static string RadarSubtitle(RadarOverview radar) => radar.ReferenceAt is { } at
+        ? $"Preço justo lido às {at.ToLocalTime():HH:mm}.{(radar.CreditsLeft is { } left ? $" Restam {left} consultas este mês." : string.Empty)}"
+        : "Compara o Betclic e o Placard com um preço de referência, sem a margem da casa.";
+
+    private static string OutcomeName(ValueSignalDto signal) => signal.Outcome switch
+    {
+        0 => $"Vitória de {signal.Home}",
+        1 => "Empate",
+        _ => $"Vitória de {signal.Away}"
+    };
+
+    private IReadOnlyList<MatchForecastDto> Visible(ForecastOverview overview) => string.IsNullOrWhiteSpace(_search)
+        ? overview.Upcoming
+        : overview.Upcoming.Where(m => $"{m.Home} {m.Away} {m.Competition}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private Task ForecastAsync(MatchForecastDto match) =>
+        OpenAsync<MyForecastDialog>(new DialogParameters<MyForecastDialog> { { x => x.Match, match } });
+
+    private Task ResultAsync(ForecastResultDto match) =>
+        OpenAsync<MatchResultDialog>(new DialogParameters<MatchResultDialog> { { x => x.Match, match } });
+
+    private async Task OpenAsync<TDialog>(DialogParameters parameters) where TDialog : IComponent
+    {
+        IDialogReference dialog = await DialogService.ShowAsync<TDialog>(string.Empty, parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync(false);
+        }
+    }
+
+    private RenderFragment Rows(IReadOnlyList<ForecastResultDto> matches) =>
+        @<div class="fz-results">
+            @foreach (ForecastResultDto match in matches)
+            {
+                <div class="fz-result" @key="match.Id">
+                    <div class="fz-result-date">@match.Start.ToLocalTime().ToString("dd/MM HH:mm", Pt)</div>
+                    <div class="fz-result-teams">@match.Home - @match.Away<small>@match.Competition@(match.Market is { } market ? $" · mercado {Percent(market.Home)} / {Percent(market.Draw)} / {Percent(market.Away)}" : string.Empty)</small></div>
+                    <b class="fz-figure">@(match.Voided ? "Anulado" : match.HomeGoals is null ? string.Empty : $"{match.HomeGoals}-{match.AwayGoals}")</b>
+                    @if (match.Manual || match.HomeGoals is null)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => ResultAsync(match))">@(match.Manual ? "Corrigir" : "Indicar resultado")</MudButton>
+                    }
+                </div>
+            }
+        </div>;
+
+    private static string Percent(double value) => (value * 100).ToString("0", Pt) + "%";
+
+    private static string Odds(double value) => value.ToString("0.00", Pt);
+
+    private static string Signed(double? value, double? margin, string format, double scale, string unit)
+    {
+        if (value is not { } v)
+        {
+            return "-";
+        }
+
+        string text = (v * scale).ToString($"+{format};-{format};{format}", Pt) + unit;
+        return margin is { } m ? $"{text} (±{(m * scale).ToString(format, Pt)})" : text;
+    }
+
+    private static string Name(ForecasterKind kind) => kind switch
+    {
+        ForecasterKind.Market => "Mercado",
+        ForecasterKind.Ratings => "Modelo",
+        ForecasterKind.News => "Notícias",
+        ForecasterKind.Random => "Aleatório",
+        _ => "Tu"
+    };
+
+    private static string Description(ForecasterKind kind) => kind switch
+    {
+        ForecasterKind.Market => "odds da casa de apostas, sem a margem",
+        ForecasterKind.Ratings => "força de cada equipa pelos golos",
+        ForecasterKind.News => "lesões e ausências, lidas por um modelo local",
+        ForecasterKind.Random => "percentagens à sorte, para controlo",
+        _ => "as previsões que guardares"
+    };
+
+    private static string Tone(ArenaStanding row)
+    {
+        if (row.Matches < ForecastArena.MinMatches || row.MarketGap is not { } gap || row.GapMargin is not { } margin)
+        {
+            return string.Empty;
+        }
+
+        return gap + margin < 0 ? "good" : gap - margin > 0 ? "bad" : string.Empty;
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

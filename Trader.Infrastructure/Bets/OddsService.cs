@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Trader.Core.Abstractions;
@@ -29,6 +30,8 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
     public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan MinRefresh = TimeSpan.FromMinutes(2);
 
+    public static readonly TimeSpan RetryAfterRefusal = TimeSpan.FromHours(6);
+
     public static readonly TimeSpan PlacardCacheFor = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan PlacardMinRefresh = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan PlacardRetryAfterFailure = TimeSpan.FromMinutes(1);
@@ -37,6 +40,7 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
     private static readonly SemaphoreSlim PlacardGate = new(1, 1);
     private static OddsSnapshot? _cached;
     private static DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
+    private static bool _refused;
     private static IReadOnlyList<OddsEvent> _placardEvents = [];
     private static DateTimeOffset? _placardAt;
     private static string? _placardFailure;
@@ -45,6 +49,7 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
     public static void ResetCache()
     {
         _cached = null;
+        _refused = false;
         _lastAttempt = DateTimeOffset.MinValue;
         _placardEvents = [];
         _placardAt = null;
@@ -60,7 +65,7 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
         {
             DateTimeOffset now = timeProvider.GetUtcNow();
             bool fresh = _cached is { } c && now - c.FetchedAt < CacheFor && c.Failure is null;
-            bool tooSoon = now - _lastAttempt < MinRefresh;
+            bool tooSoon = now - _lastAttempt < (_refused ? RetryAfterRefusal : MinRefresh);
 
             if (_cached is { } cached && (fresh && !refresh || tooSoon))
             {
@@ -68,6 +73,7 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
             }
 
             _lastAttempt = now;
+            _refused = false;
 
             try
             {
@@ -77,6 +83,7 @@ public sealed class OddsService(IBetclicPage page, IPlacardPage placard, TimePro
             catch (HttpRequestException ex)
             {
                 logger.LogWarning("Betclic odds failed: {Message}", ex.Message);
+                _refused = ex.StatusCode == HttpStatusCode.Forbidden;
                 _cached = new OddsSnapshot(now, BetclicParser.SourceName, _cached?.Matches ?? [], $"Não consegui obter as odds do Betclic ({ex.Message}).", false);
             }
 

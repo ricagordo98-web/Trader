@@ -1,0 +1,107 @@
+@using System.Globalization
+
+@if (!Overview.Configured)
+{
+    <div class="fz-note mb-4">
+        <MudIcon Icon="@Icons.Material.Outlined.Key" Size="Size.Small" />
+        <div><strong>Falta a chave das estatísticas.</strong> Põe a chave da BSD (sports.bzzoiro.com) em <code>Sources:MatchStats:ApiKey</code>, na configuração do servidor.</div>
+    </div>
+}
+else if (Overview.Note is { } note)
+{
+    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">@note</MudAlert>
+}
+
+@if (Overview.Finished.Count > 0)
+{
+    <div class="fz-stat-toggle mb-4" role="group" aria-label="Que jogos mostrar">
+        <button type="button" class="@(_finished ? string.Empty : "on")" aria-pressed="@(_finished ? "false" : "true")" @onclick="@(() => _finished = false)">Próximos</button>
+        <button type="button" class="@(_finished ? "on" : string.Empty)" aria-pressed="@(_finished ? "true" : "false")" @onclick="@(() => _finished = true)">Acabados</button>
+    </div>
+}
+
+@if (_finished)
+{
+    <SectionCard Title="O modelo acertou?" Subtitle="Abre um jogo para veres cada aposta: o que o modelo dizia e o que aconteceu." Flush="true">
+        <div class="fz-results">
+            @foreach (StatFinishedMatch match in Overview.Finished)
+            {
+                <a class="fz-result fz-stat-finished" href="@($"forecasts/match/{match.Id}")" @key="match.Id">
+                    <div class="fz-result-date">@match.Start.ToLocalTime().ToString("dd/MM HH:mm", Pt)</div>
+                    <div class="fz-result-teams">
+                        @match.Home @(match.HomeGoals is null ? "-" : $"{match.HomeGoals}-{match.AwayGoals}") @match.Away
+                        <small>@match.League</small>
+                    </div>
+                    @if (match.Lines == 0)
+                    {
+                        <span class="fz-pill">À espera das estatísticas</span>
+                    }
+                    else
+                    {
+                        <div class="fz-arena-stat"><span>Esperado</span><b>@match.ExpectedRight.ToString("0", Pt)</b></div>
+                        <div class="fz-arena-stat"><span>Acertou</span><b>@match.Right de @match.Lines</b></div>
+                    }
+                </a>
+            }
+        </div>
+    </SectionCard>
+}
+else if (Overview.Upcoming.Count == 0)
+{
+    <SectionCard>
+        <EmptyState Icon="@Icons.Material.Outlined.QueryStats" Title="@(Loading.Count > 0 ? "A carregar o histórico" : "Sem jogos nos próximos 10 dias")"
+                    Text="@(Loading.Count > 0 ? "Uma liga aparece aqui quando tiver jogos suficientes para o modelo ser testado." : "Os jogos das ligas acompanhadas aparecem aqui 10 dias antes.")" />
+    </SectionCard>
+}
+else
+{
+    <p class="fz-card-sub">Abre um jogo para veres todas as linhas, por jogo e por equipa, e comparares com a odd da tua casa.</p>
+}
+
+@foreach (IGrouping<DateTime, StatMatchSummary> day in (_finished ? [] : Overview.Upcoming).GroupBy(m => m.Start.ToLocalTime().Date))
+{
+    <h2 class="fz-day">@day.Key.ToString("dddd, d 'de' MMMM", Pt)</h2>
+    <div class="fz-matches">
+        @foreach (StatMatchSummary match in day)
+        {
+            <a class="fz-match fz-stat-card" href="@($"forecasts/match/{match.Id}")" @key="match.Id">
+                <div class="fz-match-meta"><span>@match.League</span><b>@match.Start.ToLocalTime().ToString("HH:mm", Pt)</b></div>
+                <h3 class="fz-match-teams">@match.Home <i>vs</i> @match.Away</h3>
+                <div class="fz-stat-heads">
+                    @foreach (StatHeadline headline in match.Headlines)
+                    {
+                        <div>
+                            <span>@StatText.Name(headline.Kind)</span>
+                            <b>@headline.Expected.ToString("0.0", Pt)</b>
+                            <small>+@headline.Line.ToString("0.0", Pt): @((headline.Over * 100).ToString("0", Pt))%</small>
+                        </div>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@if (Loading.Count > 0 && !_finished)
+{
+    <SectionCard Title="Ligas a carregar" Subtitle="O histórico entra aos poucos, para respeitar o limite diário grátis." Class="mt-6">
+        @foreach (StatLeagueDto league in Loading)
+        {
+            <div class="fz-stat-loading">
+                <span>@league.Name</span>
+                <MudProgressLinear Color="Color.Primary" Value="@(league.Total == 0 ? 0 : 100.0 * league.Loaded / league.Total)" Rounded="true" aria-label="@($"Histórico de {league.Name}")" />
+                <small>@league.Loaded de @league.Total jogos</small>
+            </div>
+        }
+    </SectionCard>
+}
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    private bool _finished;
+
+    [Parameter, EditorRequired] public StatOverview Overview { get; set; } = default!;
+
+    private IReadOnlyList<StatLeagueDto> Loading => Overview.Configured ? Overview.Leagues.Where(l => !l.Ready).ToList() : [];
+}

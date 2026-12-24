@@ -717,6 +717,62 @@ public sealed class TraderApiClient(HttpClient httpClient)
         return (await response.Content.ReadFromJsonAsync<OddsSnapshot>(cancellationToken))!;
     }
 
+    public async Task<ForecastOverview> GetForecastsAsync(bool refresh, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = refresh
+            ? await httpClient.PostAsync("api/forecasts/refresh", null, cancellationToken)
+            : await httpClient.GetAsync("api/forecasts", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ForecastOverview>(cancellationToken))!;
+    }
+
+    public async Task<ForecastOverview> GetForecastsWithPlacardAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync("api/forecasts/placard", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ForecastOverview>(cancellationToken))!;
+    }
+
+    public async Task<string?> SaveMyForecastAsync(long matchId, SaveForecastRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync($"api/forecasts/{matchId}/mine", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> SaveMatchResultAsync(long matchId, SaveMatchResultRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsJsonAsync($"api/forecasts/{matchId}/result", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<StatOverview> GetMatchStatsAsync(CancellationToken cancellationToken = default) =>
+        (await httpClient.GetFromJsonAsync<StatOverview>("api/match-stats", cancellationToken))!;
+
+    public async Task<StatMatchDetail?> GetMatchStatsAsync(long matchId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.GetAsync($"api/match-stats/{matchId}", cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<StatMatchDetail>(cancellationToken);
+    }
+
+    public async Task<string?> SaveStatBetAsync(long matchId, SaveStatBetRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync($"api/match-stats/{matchId}/bets", request, cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
+    public async Task<string?> DeleteStatBetAsync(long betId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.DeleteAsync($"api/match-stats/bets/{betId}", cancellationToken);
+        return response.IsSuccessStatusCode ? null : await ApiError.ReadAsync(response);
+    }
+
     public async Task<OddsSnapshot> RefreshPlacardAsync(bool force, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await httpClient.PostAsync($"api/odds/placard?force={(force ? "true" : "false")}", null, cancellationToken);

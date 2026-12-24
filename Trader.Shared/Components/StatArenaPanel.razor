@@ -1,0 +1,86 @@
+@using System.Globalization
+
+<SectionCard Title="E nas estatísticas?" Subtitle="Quanto o modelo erra a menos do que quem usa só a média da liga. Acima de zero é melhor. O ± é a margem de incerteza.">
+    @if (Ready.Count == 0)
+    {
+        <EmptyState Icon="@Icons.Material.Outlined.QueryStats" Title="Ainda sem histórico" Text="O teste aparece quando a primeira liga estiver carregada." />
+    }
+    else
+    {
+        @if (Ready.Count > 1)
+        {
+            <div class="fz-stat-toggle mb-4" role="group" aria-label="Liga">
+                @foreach (StatLeagueDto league in Ready)
+                {
+                    <button type="button" class="@(league.Name == Current.Name ? "on" : string.Empty)" aria-pressed="@(league.Name == Current.Name ? "true" : "false")" @onclick="@(() => _league = league.Name)">@league.Name</button>
+                }
+            </div>
+        }
+
+        <div class="fz-arena">
+            @foreach (StatStanding row in Current.Standings)
+            {
+                <div class="fz-arena-row fz-stat-row">
+                    <div class="fz-arena-who"><b>@StatText.Name(row.Kind)</b><small>@Current.Name</small></div>
+                    <div class="fz-arena-stat"><span>Teste, por equipa</span><b>@Gain(row.History.TeamGain, row.History.TeamMargin)</b></div>
+                    <div class="fz-arena-stat"><span>Teste, total do jogo</span><b>@Gain(row.History.MatchGain, row.History.MatchMargin)</b></div>
+                    <div class="fz-arena-stat"><span>Ao vivo, por equipa</span><b>@(row.Live.Matches == 0 ? "-" : Gain(row.Live.TeamGain, row.Live.TeamMargin))</b></div>
+                    <div class="fz-arena-stat"><span>Jogos ao vivo</span><b>@row.Live.Matches</b></div>
+                    <div class="fz-arena-stat"><span>As tuas em papel</span><b>@(row.Return is { } r ? $"{row.Bets} · {Gain(r, row.ReturnMargin)}" : "-")</b></div>
+                    <div class="@($"fz-arena-verdict {(row.History.MatchProven || row.History.TeamProven ? "good" : string.Empty)}")">@Verdict(row)</div>
+                </div>
+            }
+        </div>
+        <p class="fz-card-sub mt-4">
+            O teste prevê @Current.Standings.Max(s => s.History.Matches) jogos passados, cada um só com os jogos anteriores. Bater a média da liga não é bater a casa de apostas: isso só as apostas em papel mostram, com a odd real.
+        </p>
+    }
+</SectionCard>
+
+<StatCalibrationPanel Overview="Overview" />
+
+@if (Overview.Bets.Count > 0)
+{
+    <SectionCard Title="As tuas apostas em papel" Subtitle="@Summary" Flush="true">
+        <StatBetList Bets="Overview.Bets" ShowMatch="true" OnDelete="OnDelete" />
+    </SectionCard>
+}
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+    private string? _league;
+
+    [Parameter, EditorRequired] public StatOverview Overview { get; set; } = default!;
+
+    [Parameter] public EventCallback<StatBetDto> OnDelete { get; set; }
+
+    private IReadOnlyList<StatLeagueDto> Ready => Overview.Leagues.Where(l => l.Ready).ToList();
+
+    private StatLeagueDto Current => Ready.FirstOrDefault(l => l.Name == _league) ?? Ready[0];
+
+    private string Summary
+    {
+        get
+        {
+            List<StatBetDto> settled = Overview.Bets.Where(b => b.Won is not null).ToList();
+            double units = settled.Sum(b => b.Won == true ? b.Price - 1 : -1);
+            return settled.Count == 0
+                ? "Ainda nenhuma resolvida. Resolvem-se sozinhas depois do jogo."
+                : $"{settled.Count(b => b.Won == true)} certas em {settled.Count}. Saldo com 1 unidade em cada: {units.ToString("+0.00;-0.00;0.00", Pt)}.";
+        }
+    }
+
+    private static string Verdict(StatStanding row) => (row.History.TeamProven, row.History.MatchProven) switch
+    {
+        (true, true) => "Passou no teste",
+        (true, false) => "Passou só por equipa",
+        (false, true) => "Passou só no total",
+        _ => "Não passou no teste"
+    };
+
+    private static string Gain(double value, double? margin)
+    {
+        string text = (value * 100).ToString("+0.0;-0.0;0.0", Pt) + "%";
+        return margin is { } m ? $"{text} (±{(m * 100).ToString("0.0", Pt)})" : text;
+    }
+}

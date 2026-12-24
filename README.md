@@ -34,6 +34,9 @@ dotnet user-secrets set "Sources:Reddit:ClientSecret" "<secret>"
 dotnet user-secrets set "Sources:Edgar:ContactEmail" "<your email>"
 dotnet user-secrets set "Sources:Marketaux:ApiKey" "<key>"
 dotnet user-secrets set "Sources:Fred:ApiKey" "<key>"
+dotnet user-secrets set "Sources:TheOddsApi:ApiKey" "<the-odds-api.com key, reference odds for the value radar>"
+dotnet user-secrets set "Sources:MatchStats:ApiKey" "<sports.bzzoiro.com token, match statistics for corners, shots, cards and similar>"
+dotnet user-secrets set "Sources:FootballData:ApiKey" "<football-data.org key, for football results and the ratings model>"
 ```
 
 In a published build put the same values in `appsettings.Production.json` next to the server executable. The Finnhub key also powers the real-time trade stream used by the charts and the earnings calendar; the FRED key powers the macro calendar.

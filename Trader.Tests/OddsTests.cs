@@ -134,6 +134,26 @@ public class OddsTests
     }
 
     [Fact]
+    public async Task Service_WhenBetclicRefuses_WaitsHoursBeforeAskingAgain()
+    {
+        OddsService.ResetCache();
+        IBetclicPage page = Substitute.For<IBetclicPage>();
+        page.GetHomeAsync(Arg.Any<CancellationToken>()).Returns<string>(_ => throw new HttpRequestException("403", null, HttpStatusCode.Forbidden));
+        FakeTime time = new(Now);
+        OddsService service = new(page, Substitute.For<IPlacardPage>(), time, NullLogger<OddsService>.Instance);
+
+        await service.GetAsync(false, CancellationToken.None);
+        time.Now = Now.AddHours(1);
+        (await service.GetAsync(true, CancellationToken.None)).Failure.Should().Contain("403");
+        await page.Received(1).GetHomeAsync(Arg.Any<CancellationToken>());
+
+        time.Now = Now.AddHours(7);
+        await service.GetAsync(true, CancellationToken.None);
+        await page.Received(2).GetHomeAsync(Arg.Any<CancellationToken>());
+        OddsService.ResetCache();
+    }
+
+    [Fact]
     public async Task PageClient_DecodesLatin1PagesWithoutBreakingAccents()
     {
         byte[] bytes = Encoding.Latin1.GetBytes("<html>Famalicão</html>");

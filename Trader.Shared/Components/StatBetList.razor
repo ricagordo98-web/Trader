@@ -1,0 +1,37 @@
+@using System.Globalization
+
+<div class="fz-results">
+    @foreach (StatBetDto bet in Bets)
+    {
+        <div class="fz-result" @key="bet.Id">
+            <div class="fz-result-date">@bet.Start.ToLocalTime().ToString("dd/MM HH:mm", Pt)</div>
+            <div class="fz-result-teams">
+                @StatText.Pick(bet.Kind, bet.Side, bet.Line, bet.Over, bet.Home, bet.Away)
+                <small>@(ShowMatch ? $"{bet.Home} - {bet.Away} · " : string.Empty)modelo @((bet.Probability * 100).ToString("0", Pt))% · odd @bet.Price.ToString("0.00", Pt)</small>
+            </div>
+            <span class="@($"fz-pill {(bet.Won == true ? "ok" : string.Empty)}")">@State(bet)</span>
+            @if (bet.Start > DateTimeOffset.UtcNow && !bet.Voided)
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Apagar aposta em papel" OnClick="@(() => OnDelete.InvokeAsync(bet))" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-PT");
+
+    [Parameter, EditorRequired] public IReadOnlyList<StatBetDto> Bets { get; set; } = [];
+
+    [Parameter] public bool ShowMatch { get; set; }
+
+    [Parameter] public EventCallback<StatBetDto> OnDelete { get; set; }
+
+    private static string State(StatBetDto bet) => bet switch
+    {
+        { Voided: true } => "Anulada",
+        { Won: true } => $"Certa · {bet.Result}",
+        { Won: false } => $"Falhou · {bet.Result}",
+        _ => "Por resolver"
+    };
+}
